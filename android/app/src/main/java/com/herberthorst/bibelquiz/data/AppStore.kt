@@ -1,0 +1,73 @@
+package com.herberthorst.bibelquiz.data
+
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.herberthorst.bibelquiz.quiz.QuizFilter
+import com.herberthorst.bibelquiz.quiz.QuizSession
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+
+/** Bereiche, die beim App-Start wieder geöffnet werden können. */
+enum class Area { QUIZ, SORT, TESTAMENT }
+
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Hell"), DARK("Dunkel") }
+
+/** Persistente Einstellungen und Spielstände (ersetzt localStorage der Web-App). */
+class AppStore(private val prefs: SharedPreferences) {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    var lastArea: Area
+        get() = prefs.getString(KEY_LAST_AREA, null)?.let { runCatching { Area.valueOf(it) }.getOrNull() } ?: Area.QUIZ
+        set(value) = prefs.edit { putString(KEY_LAST_AREA, value.name) }
+
+    var themeMode: ThemeMode
+        get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+        set(value) = prefs.edit { putString(KEY_THEME, value.name) }
+
+    var quizFilter: QuizFilter
+        get() = read(KEY_FILTER, QuizFilter.serializer()) ?: QuizFilter()
+        set(value) = write(KEY_FILTER, QuizFilter.serializer(), value)
+
+    var quizSession: QuizSession?
+        get() = read(KEY_SESSION, QuizSession.serializer())
+        set(value) = if (value == null) prefs.edit { remove(KEY_SESSION) } else write(KEY_SESSION, QuizSession.serializer(), value)
+
+    /** Schwierigkeit je Fragetext (0–10), wie DifficultyStore der Web-App. */
+    var difficulty: Map<String, Int>
+        get() = read(KEY_DIFFICULTY, difficultySerializer) ?: emptyMap()
+        set(value) = write(KEY_DIFFICULTY, difficultySerializer, value)
+
+    fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
+    fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
+    fun level(game: Area, default: Int): Int = prefs.getInt("level_${game.name}", default)
+    fun setLevel(game: Area, value: Int) = prefs.edit { putInt("level_${game.name}", value) }
+
+    fun resetDifficulty() = prefs.edit { remove(KEY_DIFFICULTY) }
+
+    /** Spielstände zurücksetzen; Einstellungen, Kataloge und Lernstand bleiben. */
+    fun resetProgress() = prefs.edit {
+        remove(KEY_SESSION)
+        for (area in Area.entries) {
+            remove("best_${area.name}")
+            remove("level_${area.name}")
+        }
+    }
+
+    private fun <T> read(key: String, serializer: KSerializer<T>): T? =
+        prefs.getString(key, null)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
+
+    private fun <T> write(key: String, serializer: KSerializer<T>, value: T) =
+        prefs.edit { putString(key, json.encodeToString(serializer, value)) }
+
+    private companion object {
+        const val KEY_LAST_AREA = "last_area"
+        const val KEY_THEME = "theme_mode"
+        const val KEY_FILTER = "quiz_filter"
+        const val KEY_SESSION = "quiz_session"
+        const val KEY_DIFFICULTY = "quiz_difficulty"
+        val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
+    }
+}

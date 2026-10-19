@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aufgeschlagene Bibel mit Fragezeichen, auf 108dp-Raster (sichtbarer Bereich 66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- linke Seite -->
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M54,40 C47,35 38,34 30,36 L30,72 C38,70 47,71 54,76 Z" />
+    <!-- rechte Seite -->
+    <path
+        android:fillColor="#F1E6D2"
+        android:pathData="M54,40 C61,35 70,34 78,36 L78,72 C70,70 61,71 54,76 Z" />
+    <!-- Buchrücken -->
+    <path
+        android:fillColor="#E0B04A"
+        android:pathData="M53,40 L55,40 L55,76 L53,76 Z" />
+    <!-- Einband unten -->
+    <path
+        android:fillColor="#E0B04A"
+        android:pathData="M28,72 C38,70 47,71 54,77 C61,71 70,70 80,72 L80,75 C70,73 61,74 54,80 C47,74 38,73 28,75 Z" />
+    <!-- Fragezeichen -->
+    <path
+        android:fillColor="#22406E"
+        android:pathData="M36.5,47.5 C36.5,43.6 39.6,41 43,41 C46.6,41 49.4,43.5 49.4,46.9 C49.4,49.6 47.9,51 46.1,52.3 C44.8,53.2 44.3,53.9 44.3,55.4 L44.3,56.5 L41.2,56.5 L41.2,55 C41.2,52.6 42.2,51.4 44,50.1 C45.5,49 46.2,48.3 46.2,46.9 C46.2,45.2 44.9,44 43,44 C41,44 39.7,45.4 39.6,47.5 Z M42.75,59.2 A2,2 0 1,1 42.74,59.2 Z" />
+    <!-- Kreuz auf der rechten Seite -->
+    <path
+        android:fillColor="#22406E"
+        android:pathData="M64.5,43 L67.5,43 L67.5,48 L72,48 L72,51 L67.5,51 L67.5,61 L64.5,61 L64.5,51 L60,51 L60,48 L64.5,48 Z" />
+</vector>

@@ -1,0 +1,142 @@
+package com.herberthorst.bibelquiz
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.herberthorst.bibelquiz.data.Area
+import com.herberthorst.bibelquiz.data.ThemeMode
+import com.herberthorst.bibelquiz.games.SortViewModel
+import com.herberthorst.bibelquiz.games.TestamentViewModel
+import com.herberthorst.bibelquiz.quiz.QuizViewModel
+import com.herberthorst.bibelquiz.ui.games.SortScreen
+import com.herberthorst.bibelquiz.ui.games.TestamentScreen
+import com.herberthorst.bibelquiz.ui.menu.MenuScreen
+import com.herberthorst.bibelquiz.ui.quiz.QuizScreen
+import com.herberthorst.bibelquiz.ui.settings.SettingsScreen
+import com.herberthorst.bibelquiz.ui.settings.SettingsViewModel
+import com.herberthorst.bibelquiz.ui.theme.BibelQuizTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = appContainer
+        setContent {
+            var themeMode by remember { mutableStateOf(container.store.themeMode) }
+            BibelQuizTheme(themeMode) {
+                AppRoot(
+                    container = container,
+                    themeMode = themeMode,
+                    onThemeChange = {
+                        container.store.themeMode = it
+                        themeMode = it
+                    },
+                )
+            }
+        }
+    }
+}
+
+enum class Screen { MENU, QUIZ, SORT, TESTAMENT, SETTINGS }
+
+private fun Area.toScreen() = when (this) {
+    Area.QUIZ -> Screen.QUIZ
+    Area.SORT -> Screen.SORT
+    Area.TESTAMENT -> Screen.TESTAMENT
+}
+
+private val StackSaver = Saver<List<Screen>, String>(
+    save = { stack -> stack.joinToString(",") { it.name } },
+    restore = { saved -> saved.split(",").map { Screen.valueOf(it) } },
+)
+
+/**
+ * Navigation: Die App startet direkt im zuletzt genutzten Bereich, das Menü
+ * liegt darunter. Zurück führt aus jedem Bereich ins Menü; im Menü schließt
+ * Zurück die App (Standardverhalten der Activity).
+ */
+@Composable
+fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
+    val quizViewModel = viewModel { QuizViewModel(container, container.random) }
+    val sortViewModel = viewModel { SortViewModel(container.store, container.random) }
+    val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
+    val settingsViewModel = viewModel { SettingsViewModel(container) }
+
+    var stack by rememberSaveable(stateSaver = StackSaver) {
+        mutableStateOf(listOf(Screen.MENU, container.store.lastArea.toScreen()))
+    }
+    val current = stack.last()
+
+    fun open(screen: Screen) {
+        when (screen) {
+            Screen.QUIZ -> container.store.lastArea = Area.QUIZ
+            Screen.SORT -> container.store.lastArea = Area.SORT
+            Screen.TESTAMENT -> container.store.lastArea = Area.TESTAMENT
+            else -> Unit
+        }
+        stack = listOf(Screen.MENU, screen)
+    }
+
+    fun back() {
+        stack = stack.dropLast(1)
+    }
+
+    BackHandler(enabled = stack.size > 1) { back() }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = {
+                val forward = targetState != Screen.MENU
+                val enter = slideInHorizontally(tween(260)) { w -> if (forward) w / 5 else -w / 5 } + fadeIn(tween(260))
+                val exit = slideOutHorizontally(tween(200)) { w -> if (forward) -w / 5 else w / 5 } + fadeOut(tween(200))
+                enter togetherWith exit
+            },
+            label = "screen",
+        ) { screen ->
+            when (screen) {
+                Screen.MENU -> MenuScreen(
+                    quizViewModel = quizViewModel,
+                    sortViewModel = sortViewModel,
+                    testamentViewModel = testamentViewModel,
+                    onOpen = ::open,
+                )
+                Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, onMenu = ::back)
+                Screen.SORT -> SortScreen(viewModel = sortViewModel, onMenu = ::back)
+                Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
+                Screen.SETTINGS -> SettingsScreen(
+                    viewModel = settingsViewModel,
+                    themeMode = themeMode,
+                    onThemeChange = onThemeChange,
+                    onProgressReset = {
+                        quizViewModel.startRound()
+                        sortViewModel.reset()
+                        testamentViewModel.reset()
+                    },
+                    onBack = ::back,
+                )
+            }
+        }
+    }
+}
