@@ -128,22 +128,6 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsCard("Punkte & Fehler") {
-                ListItem(
-                    headlineContent = { Text("Punkte und Fehler anzeigen") },
-                    supportingContent = { Text("Zähler für richtig/falsch, Serien und Rekorde in Quiz und Lernspielen") },
-                    trailingContent = {
-                        Switch(
-                            checked = showScores,
-                            onCheckedChange = onShowScoresChange,
-                            modifier = Modifier.testTag("showScoresSwitch"),
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    modifier = Modifier.clickable { onShowScoresChange(!showScores) },
-                )
-            }
-
             SettingsCard("Quiz-Hilfen") {
                 ListItem(
                     headlineContent = { Text("Bibelbuch anzeigen") },
@@ -196,6 +180,20 @@ fun SettingsScreen(
             }
 
             SettingsCard("Lernstand") {
+                ListItem(
+                    headlineContent = { Text("Punkte und Fehler anzeigen") },
+                    supportingContent = { Text("Zähler für richtig/falsch, Serien und Rekorde in Quiz und Lernspielen") },
+                    trailingContent = {
+                        Switch(
+                            checked = showScores,
+                            onCheckedChange = onShowScoresChange,
+                            modifier = Modifier.testTag("showScoresSwitch"),
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    modifier = Modifier.clickable { onShowScoresChange(!showScores) },
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ActionRow(
                     icon = Icons.Rounded.Insights,
                     title = "Schwierigkeitsstufen zurücksetzen",

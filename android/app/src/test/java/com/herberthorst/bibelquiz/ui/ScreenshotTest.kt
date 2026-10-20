@@ -150,6 +150,8 @@ class ScreenshotTest {
         compose.onNodeWithText("Einstellungen & Kataloge").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Wer hat gesagt – Altes Testament"), 5_000)
         shot("15_einstellungen")
+        compose.onNodeWithText("Spielstände zurücksetzen").performScrollTo()
+        shot("15b_einstellungen_lernstand")
     }
 
     @Test
