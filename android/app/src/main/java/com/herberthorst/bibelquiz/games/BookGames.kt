@@ -51,9 +51,9 @@ class SortGame(private val random: Random = Random.Default) {
 enum class TestamentMode(val label: String) { ALL("Alle 66 Bücher"), ENDLESS("Endlos") }
 
 /**
- * "AT oder NT?" als Stapel: Das oberste Buch wird in die Kiste AT oder NT gezogen.
- * Richtig bleibt in der Kiste, falsch wandert zurück in den Stapel – aber nicht
- * direkt nach oben, damit man es nicht sofort noch einmal sieht.
+ * "AT oder NT?": Offen liegende Bücher werden in die Kiste AT oder NT gezogen.
+ * Richtig bleibt in der Kiste, falsch wandert zurück in den verdeckten Stapel –
+ * aber nicht direkt nach oben, damit man es nicht sofort noch einmal sieht.
  */
 class TestamentDeck(private val random: Random = Random.Default) {
 

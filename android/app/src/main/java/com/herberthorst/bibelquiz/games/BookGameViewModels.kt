@@ -76,10 +76,13 @@ class SortViewModel(private val store: AppStore, random: Random = Random.Default
 }
 
 /** Letzte Zuordnung, damit die Oberfläche kurz grün/rot aufleuchten kann. */
-data class TestamentFeedback(val book: String, val answer: Testament, val correct: Boolean, val id: Int)
+data class TestamentFeedback(val book: String, val slot: Int, val answer: Testament, val correct: Boolean, val id: Int)
 
 data class TestamentUiState(
     val mode: TestamentMode = TestamentMode.ALL,
+    /** Die offen liegenden Bücher in der Mitte; null = Platz leer (Ende von "Alle 66"). */
+    val hand: List<String?> = emptyList(),
+    /** Verdeckter Nachziehstapel. */
     val deck: List<String> = emptyList(),
     val placedOt: List<String> = emptyList(),
     val placedNt: List<String> = emptyList(),
@@ -89,8 +92,8 @@ data class TestamentUiState(
     val bestStreak: Int = 0,
     val feedback: TestamentFeedback? = null,
 ) {
-    val current: String? get() = deck.firstOrNull()
-    val finished: Boolean get() = mode == TestamentMode.ALL && deck.isEmpty()
+    val remaining: Int get() = hand.count { it != null } + deck.size
+    val finished: Boolean get() = mode == TestamentMode.ALL && remaining == 0
 }
 
 class TestamentViewModel(private val store: AppStore, random: Random = Random.Default) : ViewModel() {
@@ -109,12 +112,16 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
         restart()
     }
 
-    /** Ordnet das oberste Buch des Stapels dem Testament [answer] zu. */
-    fun assign(answer: Testament) {
+    /**
+     * Ordnet das Buch auf Platz [slot] dem Testament [answer] zu. Der freie Platz
+     * wird aus dem verdeckten Stapel aufgefüllt; ein falsches Buch wandert dort
+     * hinein (nicht ganz nach oben).
+     */
+    fun assign(slot: Int, answer: Testament) {
         val s = _state.value
-        val book = s.current ?: return
+        val book = s.hand.getOrNull(slot) ?: return
         val correct = game.isCorrect(book, answer)
-        var deck = s.deck.drop(1)
+        var deck = s.deck
         var placedOt = s.placedOt
         var placedNt = s.placedNt
         if (correct) {
@@ -123,14 +130,18 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
             deck = game.reinsert(deck, book)
         }
         if (deck.isEmpty() && s.mode == TestamentMode.ENDLESS) {
-            deck = game.newDeck()
+            val open = s.hand.filterNotNull().toSet() - book
+            deck = game.newDeck().filterNot { it in open }
             placedOt = emptyList()
             placedNt = emptyList()
         }
+        val hand = s.hand.toMutableList().apply { this[slot] = deck.firstOrNull() }
+        deck = deck.drop(1)
         val streak = if (correct) s.streak + 1 else 0
         val best = maxOf(s.bestStreak, streak)
         if (best > s.bestStreak) store.setBest(Area.TESTAMENT, best)
         _state.value = s.copy(
+            hand = hand,
             deck = deck,
             placedOt = placedOt,
             placedNt = placedNt,
@@ -138,7 +149,7 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
             wrong = s.wrong + if (correct) 0 else 1,
             streak = streak,
             bestStreak = best,
-            feedback = TestamentFeedback(book, answer, correct, ++feedbackId),
+            feedback = TestamentFeedback(book, slot, answer, correct, ++feedbackId),
         )
     }
 
@@ -149,9 +160,11 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
     }
 
     fun restart() {
+        val deck = game.newDeck()
         _state.update {
             it.copy(
-                deck = game.newDeck(),
+                hand = deck.take(HAND_SIZE),
+                deck = deck.drop(HAND_SIZE),
                 placedOt = emptyList(),
                 placedNt = emptyList(),
                 correct = 0,
@@ -165,5 +178,10 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
     fun reset() {
         _state.update { it.copy(bestStreak = 0) }
         restart()
+    }
+
+    companion object {
+        /** So viele Bücher liegen gleichzeitig zur Auswahl in der Mitte. */
+        const val HAND_SIZE = 3
     }
 }

@@ -75,50 +75,48 @@ fun MenuScreen(
         else -> "Noch ${quiz.remaining + 1} von ${quiz.total} Fragen in dieser Runde"
     }
 
-    // Kopf oben, alle Bedienelemente unten im Daumenbereich.
+    // Alles mittig auf dem Bildschirm; bei wenig Platz scrollbar.
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = maxHeight)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             Header()
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 24.dp)) {
-                Text(
-                    "Lernspiele",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 4.dp),
+            QuizHeroCard(summary = summary, progress = quizProgress, onClick = { onOpen(Screen.QUIZ) })
+            Text(
+                "Lernspiele",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GameCard(
+                    title = "Bücher sortieren",
+                    description = "Bringe die Bücher in die richtige Reihenfolge",
+                    icon = Icons.Rounded.SwapVert,
+                    record = if (sort.best > 0) "Rekord: ${sort.best} Bücher" else "Noch kein Rekord",
+                    tint = MaterialTheme.colorScheme.primaryContainer,
+                    onTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = { onOpen(Screen.SORT) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    GameCard(
-                        title = "Bücher sortieren",
-                        description = "Bringe die Bücher in die richtige Reihenfolge",
-                        icon = Icons.Rounded.SwapVert,
-                        record = if (sort.best > 0) "Rekord: ${sort.best} Bücher" else "Noch kein Rekord",
-                        tint = MaterialTheme.colorScheme.primaryContainer,
-                        onTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        onClick = { onOpen(Screen.SORT) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                    GameCard(
-                        title = "AT oder NT?",
-                        description = "Ziehe jedes Buch in die richtige Kiste",
-                        icon = Icons.Rounded.ViewAgenda,
-                        record = if (testament.bestStreak > 0) "Beste Serie: ${testament.bestStreak}" else "Noch kein Rekord",
-                        tint = MaterialTheme.colorScheme.secondaryContainer,
-                        onTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        onClick = { onOpen(Screen.TESTAMENT) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-                SettingsRow(onClick = { onOpen(Screen.SETTINGS) })
-                QuizHeroCard(summary = summary, progress = quizProgress, onClick = { onOpen(Screen.QUIZ) })
+                GameCard(
+                    title = "AT oder NT?",
+                    description = "Ziehe die Bücher in die richtige Kiste",
+                    icon = Icons.Rounded.ViewAgenda,
+                    record = if (testament.bestStreak > 0) "Beste Serie: ${testament.bestStreak}" else "Noch kein Rekord",
+                    tint = MaterialTheme.colorScheme.secondaryContainer,
+                    onTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    onClick = { onOpen(Screen.TESTAMENT) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
             }
+            SettingsRow(onClick = { onOpen(Screen.SETTINGS) })
         }
     }
 }

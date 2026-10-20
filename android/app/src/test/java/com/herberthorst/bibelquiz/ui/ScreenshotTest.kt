@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -86,6 +87,16 @@ class ScreenshotTest {
         waitForQuestion()
         shot("01_quiz")
 
+        // Tipp: halb gedrückt (Balken läuft), dann aufgedeckt.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("tipButton").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(260)
+        captureScreenRoboImage(File(dir, "01b_quiz_tipp_halten.png").path)
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithTag("tipButton").performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        shot("01c_quiz_tipp")
+
         compose.onNodeWithTag("answer${correctSlot()}").performClick()
         shot("02_quiz_richtig")
         idle(1600)
@@ -146,15 +157,18 @@ class ScreenshotTest {
         shot("10_buecher_sortieren_ausgewertet")
     }
 
-    private fun currentBook(): String =
-        compose.onNodeWithTag("currentBook", useUnmergedTree = true).fetchSemanticsNode().children
-            .flatMap { it.children + it }
-            .firstNotNullOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text }
+    private fun handBook(slot: Int): String? =
+        compose.onAllNodesWithTag("handCard$slot", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+            ?.let { card -> (card.children.flatMap { it.children + it } + card) }
+            ?.firstNotNullOfOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.replace("\u00A0", " ") }
 
-    private fun place(right: Boolean) {
-        val book = currentBook()
+    /** Buch antippen, dann die Kiste antippen. */
+    private fun place(right: Boolean, slot: Int = 0) {
+        val s = (0 until 3).firstOrNull { handBook((slot + it) % 3) != null }?.let { (slot + it) % 3 } ?: return
+        val book = handBook(s)!!
         val correct = BibleBooks.testamentOf(book)
         val answer = if (right) correct else if (correct == Testament.OT) Testament.NT else Testament.OT
+        compose.onNodeWithTag("handCard$s").performClick()
         compose.onNodeWithTag("box_${answer.short}").performClick()
         compose.waitForIdle()
     }
@@ -162,23 +176,23 @@ class ScreenshotTest {
     @Test
     fun testamentGame() {
         start(Area.TESTAMENT, seed = 5)
-        compose.waitUntilAtLeastOneExists(hasTestTag("currentBook"), 5_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)
         shot("11_at_oder_nt")
 
-        repeat(5) { place(right = true) }
+        repeat(5) { place(right = true, slot = it) }
         // Buch halb nach oben ziehen: AT-Kiste leuchtet auf.
-        compose.onNodeWithTag("currentBook").performTouchInput {
+        compose.onNodeWithTag("handCard1").performTouchInput {
             down(center)
             moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
             moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
             moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
         }
         shot("12_at_oder_nt_ziehen")
-        compose.onNodeWithTag("currentBook").performTouchInput { up() }
+        compose.onNodeWithTag("handCard1").performTouchInput { up() }
         compose.waitForIdle()
 
-        repeat(6) { place(right = true) }
-        place(right = false)
+        repeat(6) { place(right = true, slot = it) }
+        place(right = false, slot = 2)
         compose.mainClock.autoAdvance = false
         compose.mainClock.advanceTimeBy(200)
         captureScreenRoboImage(File(dir, "13_at_oder_nt_falsch.png").path)
@@ -189,7 +203,7 @@ class ScreenshotTest {
     @Test
     fun testamentFinished() {
         start(Area.TESTAMENT, seed = 6)
-        compose.waitUntilAtLeastOneExists(hasTestTag("currentBook"), 5_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)
         repeat(66) { place(right = true) }
         compose.waitUntilAtLeastOneExists(hasText("Alle 66 Bücher sortiert!"), 5_000)
         shot("14_at_oder_nt_geschafft")
@@ -205,8 +219,8 @@ class ScreenshotTest {
         scenario.close()
 
         start(Area.TESTAMENT, theme = ThemeMode.LIGHT, seed = 8)
-        compose.waitUntilAtLeastOneExists(hasTestTag("currentBook"), 5_000)
-        repeat(8) { place(right = true) }
+        compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)
+        repeat(8) { place(right = true, slot = it) }
         shot("18_at_oder_nt_hell")
     }
 }

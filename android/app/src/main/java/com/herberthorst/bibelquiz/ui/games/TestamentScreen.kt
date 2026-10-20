@@ -7,6 +7,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,19 +74,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.data.BibleBooks.Testament
+import com.herberthorst.bibelquiz.games.TestamentFeedback
 import com.herberthorst.bibelquiz.games.TestamentMode
 import com.herberthorst.bibelquiz.games.TestamentUiState
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * "AT oder NT?": In der Mitte liegt ein Stapel Bücher. Das oberste Buch wird nach
- * oben in die AT-Kiste oder nach unten in die NT-Kiste gezogen (Antippen einer
- * Kiste geht auch). Richtig = grün und bleibt in der Kiste, falsch = rot und
- * wandert zurück in den Stapel.
+ * "AT oder NT?": In der Mitte liegen mehrere Bücher zur Auswahl. Ein Buch wird nach
+ * oben in die AT-Kiste oder nach unten in die NT-Kiste gezogen (oder antippen und
+ * dann die Kiste antippen). Richtig = grün und bleibt in der Kiste, falsch = rot und
+ * wandert zurück in den verdeckten Stapel. Freie Plätze rücken von dort nach.
  */
 @Composable
 fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
@@ -119,24 +124,35 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
             StatsRow(state)
 
             var hover by remember { mutableStateOf<Testament?>(null) }
+            var selected by remember { mutableStateOf<Int?>(null) }
             val feedback = state.feedback
+            fun assignSelected(t: Testament) {
+                val slot = selected ?: return
+                selected = null
+                viewModel.assign(slot, t)
+            }
 
             DropBox(
                 testament = Testament.OT,
                 books = state.placedOt,
                 highlighted = hover == Testament.OT,
                 newest = feedback?.takeIf { it.correct && it.answer == Testament.OT }?.book,
-                onClick = { viewModel.assign(Testament.OT) },
+                onClick = { assignSelected(Testament.OT) },
                 modifier = Modifier.weight(1f),
             )
             Box(Modifier.fillMaxWidth().height(150.dp).zIndex(1f), contentAlignment = Alignment.Center) {
                 if (state.finished) {
                     FinishedCard(state, onRestart = viewModel::restart)
                 } else {
-                    BookStack(
+                    BookHand(
                         state = state,
+                        selected = selected,
+                        onSelect = { selected = if (selected == it) null else it },
                         onHover = { hover = it },
-                        onDrop = { viewModel.assign(it) },
+                        onDrop = { slot, t ->
+                            selected = null
+                            viewModel.assign(slot, t)
+                        },
                     )
                 }
             }
@@ -145,7 +161,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
                 books = state.placedNt,
                 highlighted = hover == Testament.NT,
                 newest = feedback?.takeIf { it.correct && it.answer == Testament.NT }?.book,
-                onClick = { viewModel.assign(Testament.NT) },
+                onClick = { assignSelected(Testament.NT) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -166,7 +182,7 @@ private fun StatsRow(state: TestamentUiState) {
         Stat(Icons.Rounded.EmojiEvents, "Beste ${state.bestStreak}", MaterialTheme.colorScheme.secondary)
         if (state.mode == TestamentMode.ALL) {
             Text(
-                "noch ${state.deck.size}",
+                "noch ${state.remaining}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,28 +274,88 @@ private fun DropBox(
 }
 
 @Composable
-private fun BookStack(
+private fun BookHand(
     state: TestamentUiState,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+    onHover: (Testament?) -> Unit,
+    onDrop: (Int, Testament) -> Unit,
+) {
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            state.hand.forEachIndexed { slot, book ->
+                // Falsch abgelegt: kurz rot zeigen, dann rückt ein neues Buch nach.
+                val wrong = state.feedback?.takeIf { !it.correct && it.slot == slot }
+                Box(
+                    Modifier.weight(1f).height(96.dp).zIndex(if (dragging == slot) 2f else 0f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BookSlot(
+                        slot = slot,
+                        book = book,
+                        wrong = wrong,
+                        selected = selected == slot,
+                        onSelect = { onSelect(slot) },
+                        onDragState = { active -> dragging = if (active) slot else null },
+                        onHover = onHover,
+                        onDrop = { onDrop(slot, it) },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.KeyboardArrowUp, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Text("AT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "  Buch ziehen  ",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text("NT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun BookSlot(
+    slot: Int,
+    book: String?,
+    wrong: TestamentFeedback?,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onDragState: (Boolean) -> Unit,
     onHover: (Testament?) -> Unit,
     onDrop: (Testament) -> Unit,
 ) {
-    val book = state.current ?: return
     val colors = LocalQuizColors.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val threshold = with(LocalDensity.current) { 70.dp.toPx() }
-    val offset = remember(book) { Animatable(Offset.Zero, Offset.VectorConverter) }
-    // Rot aufleuchten, wenn das gerade abgelegte Buch falsch war.
-    val lastWrong = state.feedback?.takeIf { !it.correct }
+
     var showWrong by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(lastWrong?.id) {
-        if (lastWrong != null) {
-            showWrong = lastWrong.book
-            kotlinx.coroutines.delay(900)
+    LaunchedEffect(wrong?.id) {
+        if (wrong != null) {
+            showWrong = wrong.book
+            delay(900)
             showWrong = null
         }
     }
+    val title = showWrong ?: book
+    if (title == null) {
+        Surface(
+            color = Color.Transparent,
+            shape = MaterialTheme.shapes.large,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxSize(),
+        ) {}
+        return
+    }
+    val isWrong = showWrong != null
+    val offset = remember(book, wrong?.id) { Animatable(Offset.Zero, Offset.VectorConverter) }
 
     fun target(y: Float): Testament? = when {
         y < -threshold -> Testament.OT
@@ -287,90 +363,84 @@ private fun BookStack(
         else -> null
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // Hinweise links und rechts
-        Column(Modifier.align(Alignment.CenterStart), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = scheme.primary)
-            Text("AT", style = MaterialTheme.typography.labelMedium, color = scheme.primary)
-            Spacer(Modifier.height(8.dp))
-            Text("NT", style = MaterialTheme.typography.labelMedium, color = scheme.secondary)
-            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = scheme.secondary)
-        }
-        // Angedeuteter Stapel: Rückseiten ohne Titel, damit man nicht vorausschaut.
-        val behind = minOf(2, state.deck.size - 1)
-        for (i in behind downTo 1) {
-            Surface(
-                color = scheme.surfaceContainerHigh,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier
-                    .size(width = 230.dp, height = 96.dp)
-                    .offset(y = (i * 7).dp)
-                    .graphicsLayer { scaleX = 1f - i * 0.05f },
-            ) {}
-        }
-        val wrong = showWrong != null
-        val cardColor by animateColorAsState(
-            if (wrong) colors.wrongContainer else scheme.surfaceContainerLowest,
-            animationSpec = tween(150),
-            label = "card",
-        )
-        Surface(
-            color = cardColor,
-            shape = MaterialTheme.shapes.large,
-            border = BorderStroke(2.dp, if (wrong) colors.wrong else scheme.outlineVariant),
-            modifier = Modifier
-                .offset { IntOffset(offset.value.x.roundToInt(), offset.value.y.roundToInt()) }
-                .size(width = 240.dp, height = 96.dp)
-                .rotate(offset.value.x / 40f)
-                .shadow(if (offset.value != Offset.Zero) 12.dp else 3.dp, MaterialTheme.shapes.large)
-                .testTag("currentBook")
-                .pointerInput(book) {
-                    detectDragGestures(
-                        onDragEnd = {
-                            val t = target(offset.value.y)
-                            onHover(null)
-                            scope.launch {
-                                if (t == null) {
-                                    offset.animateTo(Offset.Zero, spring())
-                                } else {
-                                    haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                    onDrop(t)
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            onHover(null)
-                            scope.launch { offset.animateTo(Offset.Zero, spring()) }
-                        },
-                    ) { change, drag ->
-                        change.consume()
+    val cardColor by animateColorAsState(
+        when {
+            isWrong -> colors.wrongContainer
+            selected -> scheme.primaryContainer
+            else -> scheme.surfaceContainerLowest
+        },
+        animationSpec = tween(150),
+        label = "card",
+    )
+    val moving = offset.value != Offset.Zero
+    Surface(
+        color = cardColor,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(2.dp, if (isWrong) colors.wrong else if (selected) scheme.primary else scheme.outlineVariant),
+        modifier = Modifier
+            .offset { IntOffset(offset.value.x.roundToInt(), offset.value.y.roundToInt()) }
+            .fillMaxSize()
+            .rotate(offset.value.x / 30f)
+            .shadow(if (moving) 12.dp else 3.dp, MaterialTheme.shapes.large)
+            .testTag("handCard$slot")
+            .pointerInput(book, isWrong) {
+                if (isWrong) return@pointerInput
+                detectTapGestures { onSelect() }
+            }
+            .pointerInput(book, isWrong) {
+                if (isWrong) return@pointerInput
+                detectDragGestures(
+                    onDragStart = { onDragState(true) },
+                    onDragEnd = {
+                        val t = target(offset.value.y)
+                        onHover(null)
                         scope.launch {
-                            offset.snapTo(offset.value + drag)
-                            val t = target(offset.value.y)
-                            onHover(t)
+                            if (t == null) {
+                                offset.animateTo(Offset.Zero, spring())
+                                onDragState(false)
+                            } else {
+                                haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                onDragState(false)
+                                onDrop(t)
+                            }
                         }
+                    },
+                    onDragCancel = {
+                        onHover(null)
+                        scope.launch {
+                            offset.animateTo(Offset.Zero, spring())
+                            onDragState(false)
+                        }
+                    },
+                ) { change, drag ->
+                    change.consume()
+                    scope.launch {
+                        offset.snapTo(offset.value + drag)
+                        onHover(target(offset.value.y))
                     }
-                },
+                }
+            },
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier.fillMaxSize().padding(12.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    showWrong ?: book,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
+            // "1. Korinther" nicht nach der Zahl umbrechen und Wörter nie trennen: lieber kleiner.
+            val label = title.replace(". ", ".\u00A0")
+            BasicText(
+                label,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    color = if (wrong) colors.onWrongContainer else scheme.onSurface,
-                )
-                if (showWrong != null) {
-                    Text(
-                        "Falsch – kommt später nochmal",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.wrong,
-                    )
-                }
+                    color = if (isWrong) colors.onWrongContainer else scheme.onSurface,
+                ),
+                maxLines = if (' ' in label) 2 else 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 18.sp),
+            )
+            if (isWrong) {
+                Text("Falsch", style = MaterialTheme.typography.labelMedium, color = colors.wrong)
             }
         }
     }

@@ -44,6 +44,11 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_TESTAMENT_ENDLESS, false)
         set(value) = prefs.edit { putBoolean(KEY_TESTAMENT_ENDLESS, value) }
 
+    /** Hilfe im Quiz: Bibelbuch schon vor dem Tipp zeigen. */
+    var showBook: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_BOOK, false)
+        set(value) = prefs.edit { putBoolean(KEY_SHOW_BOOK, value) }
+
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
     fun level(game: Area, default: Int): Int = prefs.getInt("level_${game.name}", default)
@@ -73,6 +78,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_SESSION = "quiz_session"
         const val KEY_DIFFICULTY = "quiz_difficulty"
         const val KEY_TESTAMENT_ENDLESS = "testament_endless"
+        const val KEY_SHOW_BOOK = "quiz_show_book"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
     }
 }

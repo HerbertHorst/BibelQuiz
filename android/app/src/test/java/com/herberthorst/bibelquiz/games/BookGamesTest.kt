@@ -59,23 +59,32 @@ class BookGamesTest {
         assertEquals(listOf("a", "x"), deck.reinsert(listOf("a"), "x"))
     }
 
+    private fun TestamentViewModel.placeRight(slot: Int = 0) =
+        assign(slot, BibleBooks.testamentOf(state.value.hand[slot]!!))
+
     @Test
     fun `testament view model keeps correct books and requeues wrong ones`() {
         val store = com.herberthorst.bibelquiz.data.AppStore(FakePrefs())
         val vm = TestamentViewModel(store, Random(4))
-        assertEquals(66, vm.state.value.deck.size)
+        assertEquals(TestamentViewModel.HAND_SIZE, vm.state.value.hand.size)
+        assertEquals(66, vm.state.value.remaining)
 
-        val first = vm.state.value.current!!
-        vm.assign(BibleBooks.testamentOf(first))
-        assertEquals(65, vm.state.value.deck.size)
+        // Richtig: bleibt in der Kiste, der Platz wird aus dem Stapel aufgefüllt.
+        val first = vm.state.value.hand[1]!!
+        val nextFromDeck = vm.state.value.deck.first()
+        vm.placeRight(1)
+        assertEquals(65, vm.state.value.remaining)
         assertTrue(first in vm.state.value.placedOt + vm.state.value.placedNt)
+        assertEquals(nextFromDeck, vm.state.value.hand[1])
         assertEquals(1, vm.state.value.streak)
 
-        val second = vm.state.value.current!!
+        // Falsch: zurück in den verdeckten Stapel, nicht sofort wieder sichtbar.
+        val second = vm.state.value.hand[0]!!
         val wrong = if (BibleBooks.testamentOf(second) == Testament.OT) Testament.NT else Testament.OT
-        vm.assign(wrong)
-        assertEquals(65, vm.state.value.deck.size)
-        assertTrue(vm.state.value.deck.indexOf(second) >= TestamentDeck.GAP)
+        vm.assign(0, wrong)
+        assertEquals(65, vm.state.value.remaining)
+        assertFalse(second in vm.state.value.hand)
+        assertTrue(vm.state.value.deck.indexOf(second) >= TestamentDeck.GAP - 1)
         assertEquals(0, vm.state.value.streak)
         assertEquals(1, vm.state.value.wrong)
         assertEquals(1, store.best(com.herberthorst.bibelquiz.data.Area.TESTAMENT))
@@ -85,16 +94,21 @@ class BookGamesTest {
     fun `all books mode finishes, endless mode refills`() {
         val store = com.herberthorst.bibelquiz.data.AppStore(FakePrefs())
         val vm = TestamentViewModel(store, Random(5))
-        repeat(66) { vm.assign(BibleBooks.testamentOf(vm.state.value.current!!)) }
+        repeat(66) {
+            val slot = vm.state.value.hand.indexOfFirst { it != null }
+            vm.placeRight(slot)
+        }
         assertTrue(vm.state.value.finished)
         assertEquals(39, vm.state.value.placedOt.size)
         assertEquals(27, vm.state.value.placedNt.size)
         assertEquals(66, vm.state.value.bestStreak)
 
         vm.setMode(TestamentMode.ENDLESS)
-        repeat(70) { vm.assign(BibleBooks.testamentOf(vm.state.value.current!!)) }
+        repeat(70) { vm.placeRight(it % TestamentViewModel.HAND_SIZE) }
         assertFalse(vm.state.value.finished)
-        assertEquals(62, vm.state.value.deck.size)
+        assertEquals(3, vm.state.value.hand.filterNotNull().size)
+        val open = vm.state.value.hand + vm.state.value.deck
+        assertEquals(open.size, open.toSet().size) // keine doppelten Bücher
         assertTrue(store.testamentEndless)
     }
 

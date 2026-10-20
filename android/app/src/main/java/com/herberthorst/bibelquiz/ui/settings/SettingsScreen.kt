@@ -4,6 +4,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +72,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     themeMode: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit,
+    showBook: Boolean,
+    onShowBookChange: (Boolean) -> Unit,
     onProgressReset: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -119,6 +124,22 @@ fun SettingsScreen(
                         ) { Text(mode.label) }
                     }
                 }
+            }
+
+            SettingsCard("Quiz-Hilfen") {
+                ListItem(
+                    headlineContent = { Text("Bibelbuch anzeigen") },
+                    supportingContent = { Text("Zeigt das Buch der Frage schon vor dem Tipp an") },
+                    trailingContent = {
+                        Switch(
+                            checked = showBook,
+                            onCheckedChange = onShowBookChange,
+                            modifier = Modifier.testTag("showBookSwitch"),
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    modifier = Modifier.clickable { onShowBookChange(!showBook) },
+                )
             }
 
             SettingsCard("Fragenkataloge", "Mitgeliefert oder selbst importiert (Excel oder JSON).") {

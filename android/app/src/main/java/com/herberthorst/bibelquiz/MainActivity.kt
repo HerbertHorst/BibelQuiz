@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.herberthorst.bibelquiz.data.Area
 import com.herberthorst.bibelquiz.data.ThemeMode
@@ -82,6 +83,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
     val sortViewModel = viewModel { SortViewModel(container.store, container.random) }
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
+    val quizState by quizViewModel.state.collectAsStateWithLifecycle()
 
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(listOf(Screen.MENU, container.store.lastArea.toScreen()))
@@ -129,6 +131,8 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                     viewModel = settingsViewModel,
                     themeMode = themeMode,
                     onThemeChange = onThemeChange,
+                    showBook = quizState.showBook,
+                    onShowBookChange = quizViewModel::setShowBook,
                     onProgressReset = {
                         quizViewModel.startRound()
                         sortViewModel.reset()

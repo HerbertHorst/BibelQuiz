@@ -5,7 +5,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -88,7 +91,7 @@ class AppUiTest {
         waitForQuestion()
         val first = questionText()
         compose.onNodeWithTag("answer0").performClick()
-        compose.onNodeWithTag("passage").assertIsDisplayed()
+        compose.onAllNodesWithTag("passage")[0].assertIsDisplayed()
 
         // Kein Weiter-Button: nach kurzer Pause kommt automatisch die nächste Frage.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1600))
@@ -101,6 +104,39 @@ class AppUiTest {
         assertEquals(first, questionText())
         compose.onNodeWithTag("backToCurrent").performClick()
         assertNotEquals(first, questionText())
+    }
+
+    @Test
+    fun tipNeedsHalfSecondHold_bookHiddenUntilTip() {
+        launch()
+        waitForQuestion()
+        compose.onNodeWithTag("bookChip").assertDoesNotExist()
+
+        // Kurz antippen reicht nicht.
+        compose.onNodeWithTag("tipButton").performTouchInput { click(center) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("passage").assertDoesNotExist()
+
+        // Eine halbe Sekunde halten deckt Bibelstelle und Buch auf.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("tipButton").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithTag("passage").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithTag("tipButton").performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.onAllNodesWithTag("passage")[0].assertIsDisplayed()
+        compose.onNodeWithTag("bookChip").assertIsDisplayed()
+    }
+
+    @Test
+    fun bookHintCanBeSwitchedOn() {
+        app.container.store.showBook = true
+        launch()
+        waitForQuestion()
+        compose.onNodeWithTag("bookChip").assertIsDisplayed()
+        compose.onNodeWithTag("passage").assertDoesNotExist()
+        app.container.store.showBook = false
     }
 
     @Test

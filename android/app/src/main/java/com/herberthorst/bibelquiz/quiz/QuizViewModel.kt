@@ -31,6 +31,8 @@ data class QuizUiState(
     val remaining: Int = 0,
     val filter: QuizFilter = QuizFilter(),
     val noQuestions: Boolean = false,
+    /** Bibelbuch schon vor dem Tipp anzeigen (Hilfe, standardmäßig aus). */
+    val showBook: Boolean = false,
 ) {
     val finished: Boolean get() = !loading && current == null && !noQuestions
 }
@@ -97,6 +99,11 @@ class QuizViewModel(
         }
     }
 
+    fun setShowBook(show: Boolean) {
+        store.showBook = show
+        _state.update { it.copy(showBook = show) }
+    }
+
     fun showTip() = _state.update { it.copy(tipVisible = true) }
 
     /** Vorherige Frage ansehen bzw. zurück zur aktuellen. */
@@ -146,6 +153,7 @@ class QuizViewModel(
             remaining = game.remainingCount,
             filter = store.quizFilter,
             noQuestions = game.total == 0,
+            showBook = store.showBook,
         )
     }
 
