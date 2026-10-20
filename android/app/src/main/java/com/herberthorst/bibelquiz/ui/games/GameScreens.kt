@@ -26,8 +26,10 @@ import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.data.BibleBooks.Testament
+import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import com.herberthorst.bibelquiz.games.RoundResult
 import com.herberthorst.bibelquiz.games.SortViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
@@ -58,7 +61,42 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
-fun SortScreen(viewModel: SortViewModel, onMenu: () -> Unit) {
+fun SortScreen(viewModel: SortViewModel, insertViewModel: InsertSortViewModel, onMenu: () -> Unit) {
+    val insertMode by insertViewModel.active.collectAsStateWithLifecycle()
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AppTopBar(title = "Bücher sortieren", onBack = onMenu) {
+                if (insertMode) {
+                    IconButton(onClick = insertViewModel::restart) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Neu starten")
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                listOf(false to "Stufen", true to "Bis fertig").forEachIndexed { i, (mode, label) ->
+                    SegmentedButton(
+                        selected = insertMode == mode,
+                        onClick = { insertViewModel.setActive(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        modifier = Modifier.testTag(if (mode) "modeInsert" else "modeLevels"),
+                    ) { Text(label) }
+                }
+            }
+            if (insertMode) {
+                InsertSortBody(insertViewModel, Modifier.weight(1f))
+            } else {
+                LevelSortBody(viewModel, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LevelSortBody(viewModel: SortViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
@@ -71,24 +109,12 @@ fun SortScreen(viewModel: SortViewModel, onMenu: () -> Unit) {
     // Bei einer gewonnenen Runde zeigt count schon die nächste Stufe.
     val roundSize = state.books.size
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar(title = "Bücher sortieren", onBack = onMenu) },
-        bottomBar = {
-            GameBottomBar(
-                result = state.result,
-                canCheck = true,
-                nextCount = state.count,
-                onCheck = viewModel::check,
-                onNext = viewModel::newRound,
-            )
-        },
-    ) { padding ->
+    Column(modifier) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
-            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             item(key = "header") {
                 GameHeader(
@@ -152,6 +178,13 @@ fun SortScreen(viewModel: SortViewModel, onMenu: () -> Unit) {
                 item(key = "solution") { SolutionCard(state.solution, state.lutherDiffers) }
             }
         }
+        GameBottomBar(
+            result = state.result,
+            canCheck = true,
+            nextCount = state.count,
+            onCheck = viewModel::check,
+            onNext = viewModel::newRound,
+        )
     }
 }
 
@@ -208,7 +241,7 @@ private fun GameHeader(level: Int, best: Int, hint: String) {
 }
 
 @Composable
-private fun NumberBadge(number: Int) {
+internal fun NumberBadge(number: Int) {
     Box(
         Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,

@@ -185,3 +185,104 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
         const val HAND_SIZE = 3
     }
 }
+
+data class InsertSortUiState(
+    /** Eingeordnete Bücher; enthält auch ein gerade falsch abgelegtes Buch. */
+    val list: List<String> = emptyList(),
+    /** Nächstes Buch unten in der Ablage; null solange ein falsches Buch in der Liste liegt. */
+    val current: String? = null,
+    val deck: List<String> = emptyList(),
+    /** Falsch abgelegtes Buch (rot), bis es richtig liegt. */
+    val wrongBook: String? = null,
+    val mistakes: Int = 0,
+    val best: Int = -1,
+    /** Zählt jede Ablage hoch, damit die Oberfläche schütteln bzw. grün aufleuchten kann. */
+    val eventId: Int = 0,
+    val lastPlaced: String? = null,
+    /** Das letzte Buch wurde per Antippen an die richtige Stelle gebracht. */
+    val revealed: Boolean = false,
+) {
+    val placedCount: Int get() = list.size - if (wrongBook != null) 1 else 0
+    val total: Int get() = list.size + deck.size + if (current != null) 1 else 0
+    val finished: Boolean get() = list.isNotEmpty() && current == null && wrongBook == null && deck.isEmpty()
+
+    /** Die Liste ohne das falsch abgelegte Buch; darauf beziehen sich Einfüge-Stellen. */
+    val placed: List<String> get() = if (wrongBook == null) list else list - wrongBook
+}
+
+class InsertSortViewModel(private val store: AppStore, random: Random = Random.Default) : ViewModel() {
+    private val game = InsertSortGame(random)
+
+    private val _state = MutableStateFlow(InsertSortUiState(best = store.insertSortBest))
+    val state: StateFlow<InsertSortUiState> = _state.asStateFlow()
+
+    /** Ob "Bücher sortieren" im Modus "Bis fertig" (statt in Stufen) läuft. */
+    private val _active = MutableStateFlow(store.sortInsertMode)
+    val active: StateFlow<Boolean> = _active.asStateFlow()
+
+    fun setActive(active: Boolean) {
+        store.sortInsertMode = active
+        _active.value = active
+    }
+
+    init {
+        restart()
+    }
+
+    /** Legt das aktuelle (oder das rote) Buch an Stelle [index] der Liste ohne rotes Buch. */
+    fun drop(index: Int) {
+        val s = _state.value
+        val book = s.wrongBook ?: s.current ?: return
+        val base = s.placed
+        if (index !in 0..base.size) return
+        val list = base.toMutableList().apply { add(index, book) }
+        if (game.fits(base, book, index)) {
+            placed(s.copy(list = list), book, revealed = false)
+        } else {
+            _state.value = s.copy(
+                list = list,
+                current = null,
+                wrongBook = book,
+                mistakes = s.mistakes + 1,
+                eventId = s.eventId + 1,
+            )
+        }
+    }
+
+    /** Das rote Buch fliegt automatisch an die richtige Stelle. */
+    fun reveal() {
+        val s = _state.value
+        val book = s.wrongBook ?: return
+        val base = s.placed
+        val list = base.toMutableList().apply { add(game.correctIndex(base, book), book) }
+        placed(s.copy(list = list), book, revealed = true)
+    }
+
+    private fun placed(s: InsertSortUiState, book: String, revealed: Boolean) {
+        var next = s.copy(
+            current = s.deck.firstOrNull(),
+            deck = s.deck.drop(1),
+            wrongBook = null,
+            eventId = s.eventId + 1,
+            lastPlaced = book,
+            revealed = revealed,
+        )
+        if (next.finished && (next.best < 0 || next.mistakes < next.best)) {
+            store.insertSortBest = next.mistakes
+            next = next.copy(best = next.mistakes)
+        }
+        _state.value = next
+    }
+
+    fun restart() {
+        val deck = game.newDeck()
+        _state.update {
+            InsertSortUiState(list = deck.take(1), current = deck[1], deck = deck.drop(2), best = it.best)
+        }
+    }
+
+    fun reset() {
+        _state.update { it.copy(best = -1) }
+        restart()
+    }
+}

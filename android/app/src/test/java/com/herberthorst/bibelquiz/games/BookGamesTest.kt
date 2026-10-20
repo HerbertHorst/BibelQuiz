@@ -113,6 +113,65 @@ class BookGamesTest {
     }
 
     @Test
+    fun `insert sort accepts only fitting positions, also luther order`() {
+        val game = InsertSortGame(Random(1))
+        val list = listOf("1. Mose", "Psalm", "Matthäus")
+        assertTrue(game.fits(list, "Jesaja", 2))
+        assertFalse(game.fits(list, "Jesaja", 1))
+        assertFalse(game.fits(list, "Jesaja", 3))
+        assertEquals(2, game.correctIndex(list, "Jesaja"))
+        // Luther stellt Hebräer hinter 3. Johannes; beide Reihenfolgen zählen.
+        val nt = listOf("3. Johannes", "Judas")
+        assertTrue(game.fits(nt, "Hebräer", 1))
+        assertTrue(game.fits(listOf("Philemon", "Jakobus"), "Hebräer", 1))
+    }
+
+    @Test
+    fun `insert sort view model marks wrong books and reveals the right place`() {
+        val store = com.herberthorst.bibelquiz.data.AppStore(FakePrefs())
+        val vm = InsertSortViewModel(store, Random(7))
+        val game = InsertSortGame()
+        assertEquals(1, vm.state.value.list.size)
+        assertEquals(66, vm.state.value.total)
+
+        val book = vm.state.value.current!!
+        val right = game.correctIndex(vm.state.value.list, book)
+        vm.drop(1 - right) // die andere Stelle
+        assertEquals(book, vm.state.value.wrongBook)
+        assertEquals(null, vm.state.value.current)
+        assertEquals(1, vm.state.value.mistakes)
+
+        // Rotes Buch woanders hinziehen …
+        vm.drop(right)
+        assertEquals(null, vm.state.value.wrongBook)
+        assertEquals(2, vm.state.value.placedCount)
+
+        // … oder per Antippen an die richtige Stelle fliegen lassen.
+        val next = vm.state.value.current!!
+        val wrong = (0..2).first { !game.fits(vm.state.value.list, next, it) }
+        vm.drop(wrong)
+        vm.reveal()
+        assertTrue(vm.state.value.revealed)
+        assertEquals(3, vm.state.value.placedCount)
+        assertEquals(vm.state.value.list.sortedBy { BibleBooks.positionOf(it) }, vm.state.value.list)
+    }
+
+    @Test
+    fun `insert sort finishes after all books and keeps the best result`() {
+        val store = com.herberthorst.bibelquiz.data.AppStore(FakePrefs())
+        val vm = InsertSortViewModel(store, Random(8))
+        val game = InsertSortGame()
+        while (!vm.state.value.finished) {
+            val s = vm.state.value
+            vm.drop(game.correctIndex(s.placed, s.current!!))
+        }
+        assertEquals(66, vm.state.value.list.size)
+        assertEquals(0, store.insertSortBest)
+        val list = vm.state.value.list
+        assertTrue(list == BibleBooks.ORDER || list == BibleBooks.ORDER_LUTHER)
+    }
+
+    @Test
     fun `books are grouped by testament in bible order`() {
         val groups = BibleBooks.group(listOf("Lukas", "Zahlen", "Josua", "1. Mose", "Matthäus"))
         assertEquals(listOf(Testament.OT, Testament.NT, Testament.OTHER), groups.map { it.testament })

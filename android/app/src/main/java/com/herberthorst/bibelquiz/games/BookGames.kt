@@ -72,3 +72,30 @@ class TestamentDeck(private val random: Random = Random.Default) {
         const val GAP = 3
     }
 }
+
+/**
+ * "Bücher sortieren – bis fertig": Die Bücher kommen einzeln und werden in die
+ * wachsende, immer richtig sortierte Liste eingeordnet. Elberfelder- und
+ * Luther-Reihenfolge gelten beide als richtig.
+ */
+class InsertSortGame(private val random: Random = Random.Default) {
+
+    private val order = BibleBooks.ORDER.withIndex().associate { it.value to it.index }
+    private val luther = BibleBooks.ORDER_LUTHER.withIndex().associate { it.value to it.index }
+
+    fun newDeck(): List<String> = BibleBooks.ORDER.shuffled(random)
+
+    /** Passt [book] an Stelle [index] der Liste [list]? */
+    fun fits(list: List<String>, book: String, index: Int): Boolean {
+        if (index !in 0..list.size) return false
+        val result = list.toMutableList().apply { add(index, book) }
+        return sorted(result, order) || sorted(result, luther)
+    }
+
+    /** Die (erste) richtige Stelle für [book]. */
+    fun correctIndex(list: List<String>, book: String): Int =
+        (0..list.size).firstOrNull { fits(list, book, it) } ?: list.count { order.getValue(it) < order.getValue(book) }
+
+    private fun sorted(list: List<String>, by: Map<String, Int>) =
+        list.zipWithNext().all { (a, b) -> by.getValue(a) < by.getValue(b) }
+}

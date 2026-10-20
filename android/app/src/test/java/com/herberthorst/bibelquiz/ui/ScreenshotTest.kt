@@ -23,6 +23,10 @@ import com.herberthorst.bibelquiz.data.Area
 import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.data.BibleBooks.Testament
 import com.herberthorst.bibelquiz.data.ThemeMode
+import com.herberthorst.bibelquiz.games.InsertSortGame
+import com.herberthorst.bibelquiz.games.InsertSortViewModel
+import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.ViewModelProvider
 import com.herberthorst.bibelquiz.quiz.QuizFilter
 import org.junit.Rule
 import org.junit.Test
@@ -155,6 +159,72 @@ class ScreenshotTest {
         shot("09_buecher_sortieren")
         compose.onNodeWithTag("gameAction").performClick()
         shot("10_buecher_sortieren_ausgewertet")
+    }
+
+    private fun insertVm(scenario: ActivityScenario<MainActivity>): InsertSortViewModel {
+        lateinit var vm: InsertSortViewModel
+        scenario.onActivity { vm = ViewModelProvider(it)[InsertSortViewModel::class.java] }
+        return vm
+    }
+
+    private fun placeCorrectly(scenario: ActivityScenario<MainActivity>, times: Int) {
+        val vm = insertVm(scenario)
+        val game = InsertSortGame()
+        repeat(times) {
+            scenario.onActivity {
+                val s = vm.state.value
+                s.current?.let { book -> vm.drop(game.correctIndex(s.placed, book)) }
+            }
+        }
+        idle(1200)
+    }
+
+    @Test
+    fun insertSortGame() {
+        val scenario = start(Area.SORT, seed = 12)
+        compose.waitUntilAtLeastOneExists(hasTestTag("modeInsert"), 5_000)
+        compose.onNodeWithTag("modeInsert").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("trayBook"), 5_000)
+        placeCorrectly(scenario, 6)
+        shot("19_sortieren_bis_fertig")
+
+        // Das nächste Buch an eine falsche Stelle ziehen: Linie zeigt, wo es landet.
+        val vm = insertVm(scenario)
+        val s = vm.state.value
+        val game = InsertSortGame()
+        val right = game.correctIndex(s.placed, s.current!!)
+        val wrong = (0..s.placed.size).maxBy { kotlin.math.abs(it - right) }
+        val targetY = if (wrong < s.placed.size) {
+            compose.onNodeWithTag("insertItem_${s.placed[wrong]}").fetchSemanticsNode().boundsInRoot.top - 8f
+        } else {
+            compose.onNodeWithTag("insertItem_${s.placed.last()}").fetchSemanticsNode().boundsInRoot.bottom + 20f
+        }
+        val tray = compose.onNodeWithTag("trayBook").fetchSemanticsNode().boundsInRoot
+        val dy = targetY - tray.center.y
+        // Während des Ziehens läuft die Auto-Scroll-Schleife, daher Uhr manuell.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("trayBook").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(50)
+        repeat(10) {
+            compose.onNodeWithTag("trayBook").performTouchInput { moveBy(Offset(-3f, dy / 10)) }
+            compose.mainClock.advanceTimeBy(32)
+        }
+        compose.mainClock.advanceTimeBy(200)
+        captureScreenRoboImage(File(dir, "20_sortieren_ziehen.png").path)
+        compose.onNodeWithTag("trayBook").performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(220)
+        captureScreenRoboImage(File(dir, "21_sortieren_falsch.png").path)
+        compose.mainClock.autoAdvance = true
+        idle(1000)
+        check(vm.state.value.wrongBook != null) { "Buch sollte falsch liegen" }
+
+        compose.onNodeWithTag("revealButton").performClick()
+        idle(1200)
+        check(vm.state.value.wrongBook == null)
+
+        placeCorrectly(scenario, 70)
+        compose.waitUntilAtLeastOneExists(hasText("Alle 66 Bücher eingeordnet!"), 5_000)
+        shot("22_sortieren_geschafft")
     }
 
     private fun handBook(slot: Int): String? =

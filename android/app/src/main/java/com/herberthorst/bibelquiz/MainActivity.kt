@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.herberthorst.bibelquiz.data.Area
 import com.herberthorst.bibelquiz.data.ThemeMode
+import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import com.herberthorst.bibelquiz.games.SortViewModel
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
@@ -81,6 +82,7 @@ private val StackSaver = Saver<List<Screen>, String>(
 fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
     val quizViewModel = viewModel { QuizViewModel(container, container.random) }
     val sortViewModel = viewModel { SortViewModel(container.store, container.random) }
+    val insertSortViewModel = viewModel { InsertSortViewModel(container.store, container.random) }
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
     val quizState by quizViewModel.state.collectAsStateWithLifecycle()
@@ -125,7 +127,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                     onOpen = ::open,
                 )
                 Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, onMenu = ::back)
-                Screen.SORT -> SortScreen(viewModel = sortViewModel, onMenu = ::back)
+                Screen.SORT -> SortScreen(viewModel = sortViewModel, insertViewModel = insertSortViewModel, onMenu = ::back)
                 Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
                 Screen.SETTINGS -> SettingsScreen(
                     viewModel = settingsViewModel,
@@ -136,6 +138,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                     onProgressReset = {
                         quizViewModel.startRound()
                         sortViewModel.reset()
+                        insertSortViewModel.reset()
                         testamentViewModel.reset()
                     },
                     onBack = ::back,
