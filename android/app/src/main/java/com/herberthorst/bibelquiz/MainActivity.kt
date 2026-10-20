@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import com.herberthorst.bibelquiz.games.SortViewModel
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
+import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.games.SortScreen
 import com.herberthorst.bibelquiz.ui.games.TestamentScreen
 import com.herberthorst.bibelquiz.ui.menu.MenuScreen
@@ -86,6 +88,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
     val quizState by quizViewModel.state.collectAsStateWithLifecycle()
+    var showScores by remember { mutableStateOf(container.store.showScores) }
 
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(listOf(Screen.MENU, container.store.lastArea.toScreen()))
@@ -108,41 +111,48 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
 
     BackHandler(enabled = stack.size > 1) { back() }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        AnimatedContent(
-            targetState = current,
-            transitionSpec = {
-                val forward = targetState != Screen.MENU
-                val enter = slideInHorizontally(tween(260)) { w -> if (forward) w / 5 else -w / 5 } + fadeIn(tween(260))
-                val exit = slideOutHorizontally(tween(200)) { w -> if (forward) -w / 5 else w / 5 } + fadeOut(tween(200))
-                enter togetherWith exit
-            },
-            label = "screen",
-        ) { screen ->
-            when (screen) {
-                Screen.MENU -> MenuScreen(
-                    quizViewModel = quizViewModel,
-                    sortViewModel = sortViewModel,
-                    testamentViewModel = testamentViewModel,
-                    onOpen = ::open,
-                )
-                Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, onMenu = ::back)
-                Screen.SORT -> SortScreen(viewModel = sortViewModel, insertViewModel = insertSortViewModel, onMenu = ::back)
-                Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
-                Screen.SETTINGS -> SettingsScreen(
-                    viewModel = settingsViewModel,
-                    themeMode = themeMode,
-                    onThemeChange = onThemeChange,
-                    showBook = quizState.showBook,
-                    onShowBookChange = quizViewModel::setShowBook,
-                    onProgressReset = {
-                        quizViewModel.startRound()
-                        sortViewModel.reset()
-                        insertSortViewModel.reset()
-                        testamentViewModel.reset()
-                    },
-                    onBack = ::back,
-                )
+    CompositionLocalProvider(LocalShowScores provides showScores) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            AnimatedContent(
+                targetState = current,
+                transitionSpec = {
+                    val forward = targetState != Screen.MENU
+                    val enter = slideInHorizontally(tween(260)) { w -> if (forward) w / 5 else -w / 5 } + fadeIn(tween(260))
+                    val exit = slideOutHorizontally(tween(200)) { w -> if (forward) -w / 5 else w / 5 } + fadeOut(tween(200))
+                    enter togetherWith exit
+                },
+                label = "screen",
+            ) { screen ->
+                when (screen) {
+                    Screen.MENU -> MenuScreen(
+                        quizViewModel = quizViewModel,
+                        sortViewModel = sortViewModel,
+                        testamentViewModel = testamentViewModel,
+                        onOpen = ::open,
+                    )
+                    Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, onMenu = ::back)
+                    Screen.SORT -> SortScreen(viewModel = sortViewModel, insertViewModel = insertSortViewModel, onMenu = ::back)
+                    Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
+                    Screen.SETTINGS -> SettingsScreen(
+                        viewModel = settingsViewModel,
+                        themeMode = themeMode,
+                        onThemeChange = onThemeChange,
+                        showBook = quizState.showBook,
+                        onShowBookChange = quizViewModel::setShowBook,
+                        showScores = showScores,
+                        onShowScoresChange = {
+                            container.store.showScores = it
+                            showScores = it
+                        },
+                        onProgressReset = {
+                            quizViewModel.startRound()
+                            sortViewModel.reset()
+                            insertSortViewModel.reset()
+                            testamentViewModel.reset()
+                        },
+                        onBack = ::back,
+                    )
+                }
             }
         }
     }

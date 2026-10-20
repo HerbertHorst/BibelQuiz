@@ -279,6 +279,18 @@ class ScreenshotTest {
     }
 
     @Test
+    fun scoresCanBeSwitchedOn() {
+        app.container.store.showScores = true
+        start(Area.TESTAMENT, seed = 5)
+        compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)
+        repeat(4) { place(right = true, slot = it) }
+        place(right = false, slot = 1)
+        idle(1000)
+        compose.onNodeWithText("Serie 0").assertExists()
+        shot("24_at_oder_nt_mit_punkten")
+    }
+
+    @Test
     fun testamentFinished() {
         start(Area.TESTAMENT, seed = 6)
         compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)

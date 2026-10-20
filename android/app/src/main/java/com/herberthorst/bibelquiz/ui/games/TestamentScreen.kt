@@ -79,6 +79,7 @@ import com.herberthorst.bibelquiz.games.TestamentMode
 import com.herberthorst.bibelquiz.games.TestamentUiState
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
+import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,7 +122,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
                     ) { Text(mode.label) }
                 }
             }
-            StatsRow(state)
+            if (LocalShowScores.current || state.mode == TestamentMode.ALL) StatsRow(state)
 
             var hover by remember { mutableStateOf<Testament?>(null) }
             var selected by remember { mutableStateOf<Int?>(null) }
@@ -176,10 +177,14 @@ private fun StatsRow(state: TestamentUiState) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Stat(Icons.Rounded.Check, "${state.correct}", colors.correct)
-        Stat(Icons.Rounded.Close, "${state.wrong}", colors.wrong)
-        Stat(Icons.Rounded.LocalFireDepartment, "Serie ${state.streak}", MaterialTheme.colorScheme.secondary)
-        Stat(Icons.Rounded.EmojiEvents, "Beste ${state.bestStreak}", MaterialTheme.colorScheme.secondary)
+        if (LocalShowScores.current) {
+            Stat(Icons.Rounded.Check, "${state.correct}", colors.correct)
+            Stat(Icons.Rounded.Close, "${state.wrong}", colors.wrong)
+            Stat(Icons.Rounded.LocalFireDepartment, "Serie ${state.streak}", MaterialTheme.colorScheme.secondary)
+            Stat(Icons.Rounded.EmojiEvents, "Beste ${state.bestStreak}", MaterialTheme.colorScheme.secondary)
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         if (state.mode == TestamentMode.ALL) {
             Text(
                 "noch ${state.remaining}",
@@ -456,7 +461,11 @@ private fun FinishedCard(state: TestamentUiState, onRestart: () -> Unit) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Alle 66 Bücher sortiert!", style = MaterialTheme.typography.titleLarge)
             Text(
-                if (state.wrong == 0) "Ohne einen einzigen Fehler." else "${state.wrong} Fehler unterwegs.",
+                when {
+                    !LocalShowScores.current -> "Gut gemacht!"
+                    state.wrong == 0 -> "Ohne einen einzigen Fehler."
+                    else -> "${state.wrong} Fehler unterwegs."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 15.sp,

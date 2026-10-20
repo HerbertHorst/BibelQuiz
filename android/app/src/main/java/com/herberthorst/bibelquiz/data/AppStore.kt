@@ -64,6 +64,11 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_INSERT_POSITION, false)
         set(value) = prefs.edit { putBoolean(KEY_INSERT_POSITION, value) }
 
+    /** Punkte, Rekorde und Fehlerzähler anzeigen (standardmäßig aus, wirkt sonst demotivierend). */
+    var showScores: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_SCORES, false)
+        set(value) = prefs.edit { putBoolean(KEY_SHOW_SCORES, value) }
+
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
     fun level(game: Area, default: Int): Int = prefs.getInt("level_${game.name}", default)
@@ -98,6 +103,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_SORT_INSERT = "sort_insert_mode"
         const val KEY_INSERT_BEST = "insert_sort_best"
         const val KEY_INSERT_POSITION = "insert_sort_show_position"
+        const val KEY_SHOW_SCORES = "show_scores"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
     }
 }

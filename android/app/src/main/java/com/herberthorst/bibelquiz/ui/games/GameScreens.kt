@@ -55,6 +55,7 @@ import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import com.herberthorst.bibelquiz.games.RoundResult
 import com.herberthorst.bibelquiz.games.SortViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
+import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.components.StatPill
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import sh.calvin.reorderable.ReorderableItem
@@ -227,13 +228,15 @@ private fun GameHeader(level: Int, best: Int, hint: String) {
                 container = MaterialTheme.colorScheme.primaryContainer,
                 content = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            StatPill(
-                icon = Icons.Rounded.EmojiEvents,
-                label = "Rekord",
-                value = if (best > 0) "$best" else "–",
-                container = MaterialTheme.colorScheme.secondaryContainer,
-                content = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+            if (LocalShowScores.current) {
+                StatPill(
+                    icon = Icons.Rounded.EmojiEvents,
+                    label = "Rekord",
+                    value = if (best > 0) "$best" else "–",
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

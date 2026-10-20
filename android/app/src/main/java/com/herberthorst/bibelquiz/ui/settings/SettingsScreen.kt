@@ -74,6 +74,8 @@ fun SettingsScreen(
     onThemeChange: (ThemeMode) -> Unit,
     showBook: Boolean,
     onShowBookChange: (Boolean) -> Unit,
+    showScores: Boolean,
+    onShowScoresChange: (Boolean) -> Unit,
     onProgressReset: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -124,6 +126,22 @@ fun SettingsScreen(
                         ) { Text(mode.label) }
                     }
                 }
+            }
+
+            SettingsCard("Punkte & Fehler") {
+                ListItem(
+                    headlineContent = { Text("Punkte und Fehler anzeigen") },
+                    supportingContent = { Text("Zähler für richtig/falsch, Serien und Rekorde in Quiz und Lernspielen") },
+                    trailingContent = {
+                        Switch(
+                            checked = showScores,
+                            onCheckedChange = onShowScoresChange,
+                            modifier = Modifier.testTag("showScoresSwitch"),
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    modifier = Modifier.clickable { onShowScoresChange(!showScores) },
+                )
             }
 
             SettingsCard("Quiz-Hilfen") {

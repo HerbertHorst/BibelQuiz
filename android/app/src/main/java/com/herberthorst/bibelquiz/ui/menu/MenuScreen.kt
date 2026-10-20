@@ -54,6 +54,7 @@ import com.herberthorst.bibelquiz.Screen
 import com.herberthorst.bibelquiz.games.SortViewModel
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
+import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.quiz.summary
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 
@@ -68,10 +69,12 @@ fun MenuScreen(
     val sort by sortViewModel.state.collectAsStateWithLifecycle()
     val testament by testamentViewModel.state.collectAsStateWithLifecycle()
     val summary = remember(quiz.filter, quiz.total) { quiz.filter.summary(quizViewModel.allQuestions) }
+    val showScores = LocalShowScores.current
     val quizProgress = when {
         quiz.loading -> "Fragen werden geladen …"
         quiz.noQuestions -> "Keine Fragen für diese Auswahl"
-        quiz.finished -> "Runde geschafft: ${quiz.correct} von ${quiz.answered} richtig"
+        quiz.finished && showScores -> "Runde geschafft: ${quiz.correct} von ${quiz.answered} richtig"
+        quiz.finished -> "Runde geschafft"
         else -> "Noch ${quiz.remaining + 1} von ${quiz.total} Fragen in dieser Runde"
     }
 
@@ -99,7 +102,7 @@ fun MenuScreen(
                     title = "Bücher sortieren",
                     description = "Bringe die Bücher in die richtige Reihenfolge",
                     icon = Icons.Rounded.SwapVert,
-                    record = if (sort.best > 0) "Rekord: ${sort.best} Bücher" else "Noch kein Rekord",
+                    record = if (!showScores) null else if (sort.best > 0) "Rekord: ${sort.best} Bücher" else "Noch kein Rekord",
                     tint = MaterialTheme.colorScheme.primaryContainer,
                     onTint = MaterialTheme.colorScheme.onPrimaryContainer,
                     onClick = { onOpen(Screen.SORT) },
@@ -109,7 +112,7 @@ fun MenuScreen(
                     title = "AT oder NT?",
                     description = "Ziehe die Bücher in die richtige Kiste",
                     icon = Icons.Rounded.ViewAgenda,
-                    record = if (testament.bestStreak > 0) "Beste Serie: ${testament.bestStreak}" else "Noch kein Rekord",
+                    record = if (!showScores) null else if (testament.bestStreak > 0) "Beste Serie: ${testament.bestStreak}" else "Noch kein Rekord",
                     tint = MaterialTheme.colorScheme.secondaryContainer,
                     onTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     onClick = { onOpen(Screen.TESTAMENT) },
@@ -199,7 +202,7 @@ private fun GameCard(
     title: String,
     description: String,
     icon: ImageVector,
-    record: String,
+    record: String?,
     tint: Color,
     onTint: Color,
     onClick: () -> Unit,
@@ -228,6 +231,7 @@ private fun GameCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            if (record == null) return@Column
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

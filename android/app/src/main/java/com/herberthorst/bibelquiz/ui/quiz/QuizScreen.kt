@@ -98,6 +98,7 @@ import com.herberthorst.bibelquiz.quiz.PresentedQuestion
 import com.herberthorst.bibelquiz.quiz.QuizUiState
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
+import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import com.herberthorst.bibelquiz.ui.theme.QuoteStyle
 
@@ -480,7 +481,8 @@ private fun FinishedState(state: QuizUiState, onNewRound: () -> Unit, onFilter: 
         icon = Icons.Rounded.EmojiEvents,
         iconTint = MaterialTheme.colorScheme.secondary,
         title = "Runde geschafft!",
-        text = "Du hast alle Fragen dieser Auswahl gespielt.\n${state.correct} von ${state.answered} Antworten waren richtig.",
+        text = "Du hast alle Fragen dieser Auswahl gespielt." +
+            if (LocalShowScores.current) "\n${state.correct} von ${state.answered} Antworten waren richtig." else "",
     ) {
         Button(onClick = onNewRound, modifier = Modifier.testTag("newRound")) {
             Icon(Icons.Rounded.Refresh, contentDescription = null)

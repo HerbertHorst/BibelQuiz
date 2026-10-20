@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.games.InsertSortUiState
 import com.herberthorst.bibelquiz.games.InsertSortViewModel
+import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -287,6 +288,7 @@ private fun ProgressRow(state: InsertSortUiState) {
         Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text("${state.placedCount} / ${state.total} eingeordnet", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        if (!LocalShowScores.current) return@Row
         Icon(Icons.Rounded.Close, null, tint = colors.wrong, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text("${state.mistakes} Fehler", style = MaterialTheme.typography.labelLarge)
@@ -427,7 +429,11 @@ private fun Tray(
                 state.finished -> {
                     Text("Alle ${state.total} Bücher eingeordnet!", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        if (state.mistakes == 0) "Ohne einen einzigen Fehler." else "${state.mistakes} Fehler unterwegs.",
+                        when {
+                            !LocalShowScores.current -> "Gut gemacht!"
+                            state.mistakes == 0 -> "Ohne einen einzigen Fehler."
+                            else -> "${state.mistakes} Fehler unterwegs."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                     )
