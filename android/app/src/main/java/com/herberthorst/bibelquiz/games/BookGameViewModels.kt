@@ -75,60 +75,95 @@ class SortViewModel(private val store: AppStore, random: Random = Random.Default
     }
 }
 
+/** Letzte Zuordnung, damit die Oberfläche kurz grün/rot aufleuchten kann. */
+data class TestamentFeedback(val book: String, val answer: Testament, val correct: Boolean, val id: Int)
+
 data class TestamentUiState(
-    val books: List<String> = emptyList(),
-    val answers: Map<String, Testament> = emptyMap(),
-    val count: Int = BookGameLevels.START,
-    val best: Int = 0,
-    val result: RoundResult? = null,
+    val mode: TestamentMode = TestamentMode.ALL,
+    val deck: List<String> = emptyList(),
+    val placedOt: List<String> = emptyList(),
+    val placedNt: List<String> = emptyList(),
+    val correct: Int = 0,
+    val wrong: Int = 0,
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
+    val feedback: TestamentFeedback? = null,
 ) {
-    val allAnswered: Boolean get() = books.all { it in answers }
+    val current: String? get() = deck.firstOrNull()
+    val finished: Boolean get() = mode == TestamentMode.ALL && deck.isEmpty()
 }
 
 class TestamentViewModel(private val store: AppStore, random: Random = Random.Default) : ViewModel() {
-    private val game = TestamentGame(random)
+    private val game = TestamentDeck(random)
+    private var feedbackId = 0
 
     private val _state = MutableStateFlow(
         TestamentUiState(
-            count = store.level(Area.TESTAMENT, BookGameLevels.START),
-            best = store.best(Area.TESTAMENT),
+            mode = if (store.testamentEndless) TestamentMode.ENDLESS else TestamentMode.ALL,
+            bestStreak = store.best(Area.TESTAMENT),
         ),
     )
     val state: StateFlow<TestamentUiState> = _state.asStateFlow()
 
     init {
-        newRound()
+        restart()
     }
 
-    fun choose(book: String, testament: Testament) {
-        if (_state.value.result != null) return
-        _state.update { it.copy(answers = it.answers + (book to testament)) }
-    }
-
-    fun check() {
+    /** Ordnet das oberste Buch des Stapels dem Testament [answer] zu. */
+    fun assign(answer: Testament) {
         val s = _state.value
-        if (s.result != null || !s.allAnswered) return
-        if (game.allCorrect(s.answers, s.books)) {
-            val best = maxOf(s.best, s.count)
-            val next = BookGameLevels.afterWin(s.count)
-            store.setBest(Area.TESTAMENT, best)
-            store.setLevel(Area.TESTAMENT, next)
-            _state.value = s.copy(result = RoundResult.WON, best = best, count = next)
+        val book = s.current ?: return
+        val correct = game.isCorrect(book, answer)
+        var deck = s.deck.drop(1)
+        var placedOt = s.placedOt
+        var placedNt = s.placedNt
+        if (correct) {
+            if (answer == Testament.OT) placedOt = listOf(book) + placedOt else placedNt = listOf(book) + placedNt
         } else {
-            val next = game.afterLoss(s.count)
-            store.setLevel(Area.TESTAMENT, next)
-            _state.value = s.copy(result = RoundResult.LOST, count = next)
+            deck = game.reinsert(deck, book)
+        }
+        if (deck.isEmpty() && s.mode == TestamentMode.ENDLESS) {
+            deck = game.newDeck()
+            placedOt = emptyList()
+            placedNt = emptyList()
+        }
+        val streak = if (correct) s.streak + 1 else 0
+        val best = maxOf(s.bestStreak, streak)
+        if (best > s.bestStreak) store.setBest(Area.TESTAMENT, best)
+        _state.value = s.copy(
+            deck = deck,
+            placedOt = placedOt,
+            placedNt = placedNt,
+            correct = s.correct + if (correct) 1 else 0,
+            wrong = s.wrong + if (correct) 0 else 1,
+            streak = streak,
+            bestStreak = best,
+            feedback = TestamentFeedback(book, answer, correct, ++feedbackId),
+        )
+    }
+
+    fun setMode(mode: TestamentMode) {
+        store.testamentEndless = mode == TestamentMode.ENDLESS
+        _state.update { it.copy(mode = mode) }
+        restart()
+    }
+
+    fun restart() {
+        _state.update {
+            it.copy(
+                deck = game.newDeck(),
+                placedOt = emptyList(),
+                placedNt = emptyList(),
+                correct = 0,
+                wrong = 0,
+                streak = 0,
+                feedback = null,
+            )
         }
     }
 
-    fun newRound() {
-        _state.update { it.copy(books = game.newRound(it.count), answers = emptyMap(), result = null) }
-    }
-
     fun reset() {
-        _state.value = TestamentUiState()
-        newRound()
+        _state.update { it.copy(bestStreak = 0) }
+        restart()
     }
-
-    fun isCorrect(book: String): Boolean = game.isCorrect(book, _state.value.answers[book])
 }

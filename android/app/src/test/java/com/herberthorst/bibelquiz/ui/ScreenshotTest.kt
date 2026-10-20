@@ -1,15 +1,17 @@
 package com.herberthorst.bibelquiz.ui
 
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,13 +19,18 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.herberthorst.bibelquiz.BibelQuizApp
 import com.herberthorst.bibelquiz.MainActivity
 import com.herberthorst.bibelquiz.data.Area
+import com.herberthorst.bibelquiz.data.BibleBooks
+import com.herberthorst.bibelquiz.data.BibleBooks.Testament
 import com.herberthorst.bibelquiz.data.ThemeMode
+import com.herberthorst.bibelquiz.quiz.QuizFilter
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 import kotlin.random.Random
 
 /** Erzeugt die Screenshots für die Vorschau (Ordner android/screenshots). */
@@ -40,93 +47,166 @@ class ScreenshotTest {
     private val dir = File(System.getProperty("screenshot.dir") ?: "build/screenshots").apply { mkdirs() }
 
     private fun shot(name: String) {
+        compose.mainClock.advanceTimeBy(700)
         compose.waitForIdle()
         captureScreenRoboImage(File(dir, "$name.png").path)
     }
 
-    private fun start(area: Area = Area.QUIZ, theme: ThemeMode = ThemeMode.LIGHT, seed: Int = 11): ActivityScenario<MainActivity> {
+    private fun start(area: Area = Area.QUIZ, theme: ThemeMode = ThemeMode.DARK, seed: Int = 11): ActivityScenario<MainActivity> {
         app.container.random = Random(seed)
         app.container.store.themeMode = theme
         app.container.store.lastArea = area
         return ActivityScenario.launch(MainActivity::class.java)
     }
 
+    private fun waitForQuestion() = compose.waitUntilAtLeastOneExists(hasTestTag("questionText"), 15_000)
+
     private fun ActivityScenario<MainActivity>.back() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    private fun idle(ms: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        compose.waitForIdle()
+    }
+
+    /** Index der richtigen Antwort finden: antippen und auf das Häkchen schauen ist nicht möglich, daher über den Text. */
+    private fun correctSlot(): Int {
+        val question = compose.onNodeWithTag("questionText").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.Text)!!.first().text.trim('„', '“')
+        val q = app.container.questions.value!!.first { it.text == question || "„${it.text}“" == question }
+        val right = q.choices[q.answerIndex]
+        return (0..3).first { slot ->
+            compose.onNodeWithTag("answer$slot").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Text)?.any { it.text == right } == true
+        }
+    }
 
     @Test
     fun quiz() {
-        start()
-        compose.waitUntilAtLeastOneExists(hasTestTag("questionText"), 15_000)
+        val scenario = start()
+        waitForQuestion()
         shot("01_quiz")
-        compose.onNodeWithTag("answer1").performClick()
-        compose.mainClock.advanceTimeBy(600)
-        shot("02_quiz_beantwortet")
+
+        compose.onNodeWithTag("answer${correctSlot()}").performClick()
+        shot("02_quiz_richtig")
+        idle(1600)
+
+        compose.onNodeWithTag("answer${(correctSlot() + 1) % 4}").performClick()
+        shot("03_quiz_falsch")
+        idle(1600)
+
+        compose.onNodeWithTag("reviewButton").performClick()
+        shot("04_quiz_vorherige_frage")
+        scenario.close()
+    }
+
+    @Test
+    fun quizRoundFinished() {
+        app.container.store.quizFilter = QuizFilter(
+            categories = setOf("type:Allgemeine Fragen"),
+            excludedBooks = setOf("1. Mose", "Josua", "Ruth", "1. Samuel", "1. Könige", "Esther"),
+        )
+        start()
+        waitForQuestion()
+        compose.onNodeWithTag("answer${correctSlot()}").performClick()
+        idle(1600)
+        compose.waitUntilAtLeastOneExists(hasText("Runde geschafft!"), 5_000)
+        shot("05_quiz_runde_geschafft")
     }
 
     @Test
     fun filter() {
         start()
-        compose.waitUntilAtLeastOneExists(hasTestTag("questionText"), 15_000)
+        waitForQuestion()
         compose.onNodeWithTag("filterButton").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Fragen auswählen"), 5_000)
         compose.onNodeWithText("Altes Testament").performClick()
         compose.onNodeWithTag("book_2. Mose").performClick()
-        compose.mainClock.advanceTimeBy(800)
-        shot("03_fragen_auswaehlen")
+        shot("06_fragen_auswaehlen")
+        compose.onNodeWithText("Falsche Fragen wiederholen").performScrollTo()
+        shot("07_fragen_auswaehlen_unten")
     }
 
     @Test
-    fun menu() {
+    fun menuAndSettings() {
         val scenario = start()
-        compose.waitUntilAtLeastOneExists(hasTestTag("questionText"), 15_000)
+        waitForQuestion()
         scenario.back()
-        compose.mainClock.advanceTimeBy(600)
-        shot("04_menue")
+        shot("08_menue")
+        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Wer hat gesagt – Altes Testament"), 5_000)
+        shot("15_einstellungen")
     }
 
     @Test
     fun sortGame() {
         start(Area.SORT)
         compose.waitUntilAtLeastOneExists(hasText("Prüfen"), 5_000)
-        shot("05_buecher_sortieren")
+        shot("09_buecher_sortieren")
         compose.onNodeWithTag("gameAction").performClick()
-        compose.mainClock.advanceTimeBy(600)
-        shot("06_buecher_sortieren_ausgewertet")
+        shot("10_buecher_sortieren_ausgewertet")
+    }
+
+    private fun currentBook(): String =
+        compose.onNodeWithTag("currentBook", useUnmergedTree = true).fetchSemanticsNode().children
+            .flatMap { it.children + it }
+            .firstNotNullOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text }
+
+    private fun place(right: Boolean) {
+        val book = currentBook()
+        val correct = BibleBooks.testamentOf(book)
+        val answer = if (right) correct else if (correct == Testament.OT) Testament.NT else Testament.OT
+        compose.onNodeWithTag("box_${answer.short}").performClick()
+        compose.waitForIdle()
     }
 
     @Test
     fun testamentGame() {
         start(Area.TESTAMENT, seed = 5)
-        compose.waitUntilAtLeastOneExists(hasText("Prüfen"), 5_000)
-        // Zwei Bücher beantworten, damit man die Auswahl sieht.
-        compose.onAllNodes(tagEndsWith("_AT"))[0].performClick()
-        compose.onAllNodes(tagEndsWith("_NT"))[1].performClick()
-        compose.mainClock.advanceTimeBy(400)
-        shot("07_at_oder_nt")
+        compose.waitUntilAtLeastOneExists(hasTestTag("currentBook"), 5_000)
+        shot("11_at_oder_nt")
+
+        repeat(5) { place(right = true) }
+        // Buch halb nach oben ziehen: AT-Kiste leuchtet auf.
+        compose.onNodeWithTag("currentBook").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
+        }
+        shot("12_at_oder_nt_ziehen")
+        compose.onNodeWithTag("currentBook").performTouchInput { up() }
+        compose.waitForIdle()
+
+        repeat(6) { place(right = true) }
+        place(right = false)
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(200)
+        captureScreenRoboImage(File(dir, "13_at_oder_nt_falsch.png").path)
+        compose.mainClock.autoAdvance = true
+        idle(1000)
     }
 
     @Test
-    fun settings() {
-        val scenario = start()
-        compose.waitUntilAtLeastOneExists(hasTestTag("questionText"), 15_000)
-        scenario.back()
-        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Wer hat gesagt – Altes Testament"), 5_000)
-        compose.mainClock.advanceTimeBy(600)
-        shot("08_einstellungen")
+    fun testamentFinished() {
+        start(Area.TESTAMENT, seed = 6)
+        compose.waitUntilAtLeastOneExists(hasTestTag("currentBook"), 5_000)
+        repeat(66) { place(right = true) }
+        compose.waitUntilAtLeastOneExists(hasText("Alle 66 Bücher sortiert!"), 5_000)
+        shot("14_at_oder_nt_geschafft")
     }
 
     @Test
-    fun darkMode() {
-        val scenario = start(theme = ThemeMode.DARK, seed = 3)
-        compose.waitUntilAtLeastOneExists(hasTestTag("questionText"), 15_000)
-        shot("09_quiz_dunkel")
+    fun lightMode() {
+        val scenario = start(theme = ThemeMode.LIGHT, seed = 3)
+        waitForQuestion()
+        shot("16_quiz_hell")
         scenario.back()
-        compose.mainClock.advanceTimeBy(600)
-        shot("10_menue_dunkel")
-    }
+        shot("17_menue_hell")
+        scenario.close()
 
-    private fun tagEndsWith(suffix: String) = SemanticsMatcher("Tag endet auf $suffix") { node ->
-        node.config.getOrNull(SemanticsProperties.TestTag)?.endsWith(suffix) == true
+        start(Area.TESTAMENT, theme = ThemeMode.LIGHT, seed = 8)
+        compose.waitUntilAtLeastOneExists(hasTestTag("currentBook"), 5_000)
+        repeat(8) { place(right = true) }
+        shot("18_at_oder_nt_hell")
     }
 }

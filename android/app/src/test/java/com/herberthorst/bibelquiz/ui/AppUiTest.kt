@@ -21,7 +21,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import android.os.Looper
+import java.time.Duration
 import kotlin.random.Random
 
 @OptIn(ExperimentalTestApi::class)
@@ -80,16 +83,16 @@ class AppUiTest {
     }
 
     @Test
-    fun answeringShowsFeedbackAndContinues() {
+    fun answeringShowsPassageAndContinuesAutomatically() {
         launch()
         waitForQuestion()
         val first = questionText()
         compose.onNodeWithTag("answer0").performClick()
-        compose.onNodeWithTag("continueButton").assertIsDisplayed()
-        compose.onNodeWithText("Bibelstelle").assertIsDisplayed()
+        compose.onNodeWithTag("passage").assertIsDisplayed()
 
-        compose.onNodeWithTag("continueButton").performClick()
-        waitForQuestion()
+        // Kein Weiter-Button: nach kurzer Pause kommt automatisch die nächste Frage.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1600))
+        compose.waitForIdle()
         assertNotEquals(first, questionText())
 
         // Vorherige Frage lässt sich ansehen und wieder verlassen.

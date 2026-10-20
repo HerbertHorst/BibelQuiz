@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -109,7 +110,6 @@ fun QuizScreen(viewModel: QuizViewModel, onMenu: () -> Unit) {
                     state = state,
                     onAnswer = viewModel::answer,
                     onTip = viewModel::showTip,
-                    onContinue = viewModel::continueNow,
                     onToggleReview = viewModel::toggleReview,
                 )
             }
@@ -135,7 +135,6 @@ private fun QuizContent(
     state: QuizUiState,
     onAnswer: (Int) -> Unit,
     onTip: () -> Unit,
-    onContinue: () -> Unit,
     onToggleReview: () -> Unit,
 ) {
     val review = state.reviewing
@@ -151,35 +150,37 @@ private fun QuizContent(
             modifier = Modifier.weight(1f),
             label = "question",
         ) { (p, sel, tip) ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (review != null) ReviewBanner()
-                QuestionCard(p)
-                Spacer(Modifier.height(4.dp))
-                p.choices.forEachIndexed { slot, text ->
-                    AnswerButton(
-                        letter = "ABCD"[slot],
-                        text = text,
-                        state = answerState(slot, sel, p.correctSlot),
-                        enabled = sel == null && review == null,
-                        onClick = { onAnswer(slot) },
-                        modifier = Modifier.testTag("answer$slot"),
-                    )
+            // Inhalt sitzt unten im Daumenbereich; lange Fragen lassen sich scrollen.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight)
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+                ) {
+                    if (review != null) ReviewBanner()
+                    QuestionCard(p, tipVisible = tip)
+                    Spacer(Modifier.height(4.dp))
+                    p.choices.forEachIndexed { slot, text ->
+                        AnswerButton(
+                            letter = "ABCD"[slot],
+                            text = text,
+                            state = answerState(slot, sel, p.correctSlot),
+                            enabled = sel == null && review == null,
+                            onClick = { onAnswer(slot) },
+                            modifier = Modifier.testTag("answer$slot"),
+                        )
+                    }
                 }
-                TipSection(passage = p.question.passage, visible = tip, onReveal = onTip)
             }
         }
         BottomBar(
             reviewing = review != null,
-            answered = state.selectedSlot != null,
             canReview = state.canReview && state.selectedSlot == null,
+            canTip = review == null && !state.tipVisible && presented.question.passage.isNotBlank(),
             onToggleReview = onToggleReview,
-            onContinue = onContinue,
+            onTip = onTip,
         )
     }
 }
@@ -199,8 +200,9 @@ private fun ReviewBanner() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuestionCard(presented: PresentedQuestion) {
+private fun QuestionCard(presented: PresentedQuestion, tipVisible: Boolean) {
     val q = presented.question
     val intro = q.introText.trim()
     val text = if (intro.isNotEmpty() && !q.text.startsWith("\"") && !q.text.startsWith("„")) "„${q.text}“" else q.text
@@ -227,21 +229,20 @@ private fun QuestionCard(presented: PresentedQuestion) {
                 modifier = Modifier.testTag("questionText"),
             )
             Spacer(Modifier.height(16.dp))
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.MenuBook,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        q.book,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(q.book, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+                if (tipVisible) PassageChips(q.passage)
             }
         }
     }
@@ -325,44 +326,22 @@ private fun AnswerButton(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Bibelstellen als antippbare Chips (öffnen bibleserver.com). */
 @Composable
-private fun TipSection(passage: String, visible: Boolean, onReveal: () -> Unit) {
-    if (passage.isBlank()) return
+private fun PassageChips(passage: String) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        AnimatedVisibility(visible = !visible) {
-            TextButton(onClick = onReveal, modifier = Modifier.testTag("tipButton")) {
-                Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Tipp: Bibelstelle anzeigen")
-            }
-        }
-        AnimatedVisibility(visible = visible) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Bibelstelle",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(10.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (part in passage.split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
-                        AssistChip(
-                            onClick = { openPassage(context, part) },
-                            label = { Text(part) },
-                            trailingIcon = {
-                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "In Bibelserver öffnen", modifier = Modifier.size(16.dp))
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                trailingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            ),
-                            border = null,
-                        )
-                    }
-                }
+    for (part in passage.split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
+        Surface(
+            onClick = { openPassage(context, part) },
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = CircleShape,
+            modifier = Modifier.testTag("passage"),
+        ) {
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(part, style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "In Bibelserver öffnen", modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -383,39 +362,40 @@ private fun openPassage(context: Context, passage: String) {
 @Composable
 private fun BottomBar(
     reviewing: Boolean,
-    answered: Boolean,
     canReview: Boolean,
+    canTip: Boolean,
     onToggleReview: () -> Unit,
-    onContinue: () -> Unit,
+    onTip: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when {
-            reviewing -> Button(onClick = onToggleReview, modifier = Modifier.fillMaxWidth().testTag("backToCurrent")) {
+        if (reviewing) {
+            Button(onClick = onToggleReview, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("backToCurrent")) {
                 Text("Zurück zur aktuellen Frage")
                 Spacer(Modifier.width(8.dp))
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
             }
-            else -> {
-                OutlinedButton(
-                    onClick = onToggleReview,
-                    enabled = canReview,
-                    modifier = Modifier.testTag("reviewButton"),
-                ) {
-                    Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Vorherige")
-                }
-                Spacer(Modifier.weight(1f))
-                AnimatedVisibility(visible = answered, enter = fadeIn(), exit = fadeOut()) {
-                    FilledTonalButton(onClick = onContinue, modifier = Modifier.testTag("continueButton")) {
-                        Text("Weiter")
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                }
+        } else {
+            OutlinedButton(
+                onClick = onToggleReview,
+                enabled = canReview,
+                modifier = Modifier.weight(1f).height(52.dp).testTag("reviewButton"),
+            ) {
+                Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Vorherige Frage")
+            }
+            FilledTonalButton(
+                onClick = onTip,
+                enabled = canTip,
+                modifier = Modifier.weight(1f).height(52.dp).testTag("tipButton"),
+            ) {
+                Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tipp")
             }
         }
     }

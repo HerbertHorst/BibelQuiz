@@ -88,23 +88,16 @@ class QuizViewModel(
     fun answer(slot: Int) {
         val s = _state.value
         if (s.current == null || s.selectedSlot != null || s.reviewing != null) return
-        val result = game.answer(slot, store.quizFilter.repeatWrong)
+        game.answer(slot, store.quizFilter.repeatWrong)
         store.difficulty = game.difficulty
         publish(selectedSlot = slot, tipVisible = true)
         advanceJob = viewModelScope.launch {
-            delay(if (result.wasCorrect) CORRECT_DELAY_MS else WRONG_DELAY_MS)
+            delay(ADVANCE_DELAY_MS)
             advance()
         }
     }
 
     fun showTip() = _state.update { it.copy(tipVisible = true) }
-
-    /** "Weiter" während der kurzen Pause nach einer Antwort. */
-    fun continueNow() {
-        if (_state.value.selectedSlot == null) return
-        cancelAdvance()
-        advance()
-    }
 
     /** Vorherige Frage ansehen bzw. zurück zur aktuellen. */
     fun toggleReview() {
@@ -157,7 +150,7 @@ class QuizViewModel(
     }
 
     companion object {
-        const val CORRECT_DELAY_MS = 1300L
-        const val WRONG_DELAY_MS = 2600L
+        /** Pause nach einer Antwort, dann geht es automatisch weiter (wie in der Web-App). */
+        const val ADVANCE_DELAY_MS = 1500L
     }
 }

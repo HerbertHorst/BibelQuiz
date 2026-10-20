@@ -24,7 +24,7 @@ class AppStore(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putString(KEY_LAST_AREA, value.name) }
 
     var themeMode: ThemeMode
-        get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+        get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK
         set(value) = prefs.edit { putString(KEY_THEME, value.name) }
 
     var quizFilter: QuizFilter
@@ -39,6 +39,10 @@ class AppStore(private val prefs: SharedPreferences) {
     var difficulty: Map<String, Int>
         get() = read(KEY_DIFFICULTY, difficultySerializer) ?: emptyMap()
         set(value) = write(KEY_DIFFICULTY, difficultySerializer, value)
+
+    var testamentEndless: Boolean
+        get() = prefs.getBoolean(KEY_TESTAMENT_ENDLESS, false)
+        set(value) = prefs.edit { putBoolean(KEY_TESTAMENT_ENDLESS, value) }
 
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
@@ -68,6 +72,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_FILTER = "quiz_filter"
         const val KEY_SESSION = "quiz_session"
         const val KEY_DIFFICULTY = "quiz_difficulty"
+        const val KEY_TESTAMENT_ENDLESS = "testament_endless"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
     }
 }

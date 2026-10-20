@@ -47,16 +47,28 @@ class SortGame(private val random: Random = Random.Default) {
     fun afterLoss(count: Int): Int = (count - 1).coerceAtLeast(BookGameLevels.START)
 }
 
-/** "AT oder NT?": für jedes Buch das Testament wählen. */
-class TestamentGame(private val random: Random = Random.Default) {
+/** Spielvarianten für "AT oder NT?". */
+enum class TestamentMode(val label: String) { ALL("Alle 66 Bücher"), ENDLESS("Endlos") }
 
-    fun newRound(count: Int): List<String> = BibleBooks.ORDER.shuffled(random).take(count)
+/**
+ * "AT oder NT?" als Stapel: Das oberste Buch wird in die Kiste AT oder NT gezogen.
+ * Richtig bleibt in der Kiste, falsch wandert zurück in den Stapel – aber nicht
+ * direkt nach oben, damit man es nicht sofort noch einmal sieht.
+ */
+class TestamentDeck(private val random: Random = Random.Default) {
 
-    fun isCorrect(book: String, answer: Testament?): Boolean = BibleBooks.testamentOf(book) == answer
+    fun newDeck(): List<String> = BibleBooks.ORDER.shuffled(random)
 
-    fun allCorrect(answers: Map<String, Testament>, books: List<String>): Boolean =
-        books.all { isCorrect(it, answers[it]) }
+    fun isCorrect(book: String, answer: Testament): Boolean = BibleBooks.testamentOf(book) == answer
 
-    /** Ein Fehler setzt auf den Start zurück. */
-    fun afterLoss(@Suppress("UNUSED_PARAMETER") count: Int): Int = BookGameLevels.START
+    /** Legt ein falsch zugeordnetes Buch frühestens an Position [GAP] zurück. */
+    fun reinsert(deck: List<String>, book: String): List<String> {
+        val from = minOf(GAP, deck.size)
+        val index = if (from >= deck.size) deck.size else random.nextInt(from, deck.size + 1)
+        return deck.toMutableList().apply { add(index, book) }
+    }
+
+    companion object {
+        const val GAP = 3
+    }
 }

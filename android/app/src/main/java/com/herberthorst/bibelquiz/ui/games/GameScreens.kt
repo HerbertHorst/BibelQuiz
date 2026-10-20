@@ -51,7 +51,6 @@ import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.data.BibleBooks.Testament
 import com.herberthorst.bibelquiz.games.RoundResult
 import com.herberthorst.bibelquiz.games.SortViewModel
-import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
 import com.herberthorst.bibelquiz.ui.components.StatPill
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
@@ -88,7 +87,7 @@ fun SortScreen(viewModel: SortViewModel, onMenu: () -> Unit) {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "header") {
@@ -179,81 +178,6 @@ private fun SolutionCard(solution: List<String>, lutherDiffers: Boolean) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val colors = LocalQuizColors.current
-    val locked = state.result != null
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar(title = "AT oder NT?", onBack = onMenu) },
-        bottomBar = {
-            GameBottomBar(
-                result = state.result,
-                canCheck = state.allAnswered,
-                nextCount = state.count,
-                onCheck = viewModel::check,
-                onNext = viewModel::newRound,
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item {
-                GameHeader(
-                    level = state.books.size,
-                    best = state.best,
-                    hint = "Gehört das Buch zum Alten oder zum Neuen Testament?",
-                )
-            }
-            items(state.books, key = { it }) { book ->
-                val answer = state.answers[book]
-                val correct = locked && viewModel.isCorrect(book)
-                val container = when {
-                    !locked -> MaterialTheme.colorScheme.surfaceContainerLowest
-                    correct -> colors.correctContainer
-                    else -> colors.wrongContainer
-                }
-                Surface(
-                    color = container,
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(book, style = MaterialTheme.typography.titleMedium)
-                            if (locked && !correct) {
-                                Text(
-                                    "Richtig: ${BibleBooks.testamentOf(book).label}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onWrongContainer,
-                                )
-                            }
-                        }
-                        SingleChoiceSegmentedButtonRow(Modifier.width(140.dp)) {
-                            listOf(Testament.OT, Testament.NT).forEachIndexed { i, t ->
-                                SegmentedButton(
-                                    selected = answer == t,
-                                    onClick = { viewModel.choose(book, t) },
-                                    enabled = !locked || answer == t,
-                                    shape = SegmentedButtonDefaults.itemShape(i, 2),
-                                    icon = {},
-                                    modifier = Modifier.testTag("${book}_${t.short}"),
-                                ) { Text(t.short, fontWeight = FontWeight.SemiBold) }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

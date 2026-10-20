@@ -3,6 +3,8 @@ package com.herberthorst.bibelquiz.ui.menu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -73,49 +75,51 @@ fun MenuScreen(
         else -> "Noch ${quiz.remaining + 1} von ${quiz.total} Fragen in dieser Runde"
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Header()
-        QuizHeroCard(summary = summary, progress = quizProgress, onClick = { onOpen(Screen.QUIZ) })
-
-        Text(
-            "Lernspiele",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-        )
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    // Kopf oben, alle Bedienelemente unten im Daumenbereich.
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            GameCard(
-                title = "Bücher sortieren",
-                description = "Bringe die Bücher in die richtige Reihenfolge",
-                icon = Icons.Rounded.SwapVert,
-                record = sort.best,
-                tint = MaterialTheme.colorScheme.primaryContainer,
-                onTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                onClick = { onOpen(Screen.SORT) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-            GameCard(
-                title = "AT oder NT?",
-                description = "Ordne jedes Buch seinem Testament zu",
-                icon = Icons.Rounded.ViewAgenda,
-                record = testament.best,
-                tint = MaterialTheme.colorScheme.secondaryContainer,
-                onTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                onClick = { onOpen(Screen.TESTAMENT) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
+            Header()
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 24.dp)) {
+                Text(
+                    "Lernspiele",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GameCard(
+                        title = "Bücher sortieren",
+                        description = "Bringe die Bücher in die richtige Reihenfolge",
+                        icon = Icons.Rounded.SwapVert,
+                        record = if (sort.best > 0) "Rekord: ${sort.best} Bücher" else "Noch kein Rekord",
+                        tint = MaterialTheme.colorScheme.primaryContainer,
+                        onTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = { onOpen(Screen.SORT) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    GameCard(
+                        title = "AT oder NT?",
+                        description = "Ziehe jedes Buch in die richtige Kiste",
+                        icon = Icons.Rounded.ViewAgenda,
+                        record = if (testament.bestStreak > 0) "Beste Serie: ${testament.bestStreak}" else "Noch kein Rekord",
+                        tint = MaterialTheme.colorScheme.secondaryContainer,
+                        onTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpen(Screen.TESTAMENT) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+                SettingsRow(onClick = { onOpen(Screen.SETTINGS) })
+                QuizHeroCard(summary = summary, progress = quizProgress, onClick = { onOpen(Screen.QUIZ) })
+            }
         }
-
-        SettingsRow(onClick = { onOpen(Screen.SETTINGS) })
     }
 }
 
@@ -197,7 +201,7 @@ private fun GameCard(
     title: String,
     description: String,
     icon: ImageVector,
-    record: Int,
+    record: String,
     tint: Color,
     onTint: Color,
     onClick: () -> Unit,
@@ -236,7 +240,7 @@ private fun GameCard(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    if (record > 0) "Rekord: $record Bücher" else "Noch kein Rekord",
+                    record,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
