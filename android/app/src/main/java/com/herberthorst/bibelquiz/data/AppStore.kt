@@ -59,6 +59,11 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = prefs.getInt(KEY_INSERT_BEST, -1)
         set(value) = prefs.edit { putInt(KEY_INSERT_BEST, value) }
 
+    /** Hilfe bei "Bis fertig": Bibel-Nummer der eingeordneten Bücher zeigen. */
+    var insertSortShowPosition: Boolean
+        get() = prefs.getBoolean(KEY_INSERT_POSITION, false)
+        set(value) = prefs.edit { putBoolean(KEY_INSERT_POSITION, value) }
+
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
     fun level(game: Area, default: Int): Int = prefs.getInt("level_${game.name}", default)
@@ -92,6 +97,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_SHOW_BOOK = "quiz_show_book"
         const val KEY_SORT_INSERT = "sort_insert_mode"
         const val KEY_INSERT_BEST = "insert_sort_best"
+        const val KEY_INSERT_POSITION = "insert_sort_show_position"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
     }
 }

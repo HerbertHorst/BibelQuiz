@@ -225,6 +225,15 @@ class InsertSortViewModel(private val store: AppStore, random: Random = Random.D
         _active.value = active
     }
 
+    /** Hilfe: an eingeordneten Büchern steht ihre Nummer in der Bibel. */
+    private val _showPosition = MutableStateFlow(store.insertSortShowPosition)
+    val showPosition: StateFlow<Boolean> = _showPosition.asStateFlow()
+
+    fun setShowPosition(show: Boolean) {
+        store.insertSortShowPosition = show
+        _showPosition.value = show
+    }
+
     init {
         restart()
     }

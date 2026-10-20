@@ -28,11 +28,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.games.InsertSortUiState
 import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
@@ -89,6 +92,7 @@ private data class DropTarget(val index: Int, val lineY: Float)
 @Composable
 internal fun InsertSortBody(viewModel: InsertSortViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val showPosition by viewModel.showPosition.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -156,6 +160,19 @@ internal fun InsertSortBody(viewModel: InsertSortViewModel, modifier: Modifier =
     Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
             ProgressRow(state)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+                FilterChip(
+                    selected = showPosition,
+                    onClick = { viewModel.setShowPosition(!showPosition) },
+                    label = { Text("Hilfe: Bibel-Nr. zeigen") },
+                    leadingIcon = if (showPosition) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.testTag("positionHint"),
+                )
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
@@ -171,6 +188,8 @@ internal fun InsertSortBody(viewModel: InsertSortViewModel, modifier: Modifier =
                         BookRow(
                             book = book,
                             number = state.list.indexOf(book) + 1,
+                            // Die Nummer verrät die Lösung, daher nicht am roten Buch.
+                            biblePosition = if (showPosition && book != state.wrongBook) BibleBooks.positionOf(book) else null,
                             wrong = book == state.wrongBook,
                             justPlaced = book == state.lastPlaced && state.wrongBook == null,
                             eventId = state.eventId,
@@ -284,6 +303,7 @@ private fun ProgressRow(state: InsertSortUiState) {
 private fun BookRow(
     book: String,
     number: Int,
+    biblePosition: Int?,
     wrong: Boolean,
     justPlaced: Boolean,
     eventId: Int,
@@ -352,6 +372,15 @@ private fun BookRow(
                 color = if (wrong) colors.onWrongContainer else scheme.onSurface,
                 modifier = Modifier.weight(1f).padding(vertical = 13.dp),
             )
+            if (biblePosition != null) {
+                Surface(color = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer, shape = CircleShape) {
+                    Text(
+                        "$biblePosition. Buch",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).testTag("biblePosition"),
+                    )
+                }
+            }
             if (wrong) {
                 Icon(Icons.Rounded.DragIndicator, contentDescription = "Verschieben", tint = colors.wrong)
             }

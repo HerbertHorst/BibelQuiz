@@ -222,6 +222,14 @@ class ScreenshotTest {
         idle(1200)
         check(vm.state.value.wrongBook == null)
 
+        // Hilfe: Bibel-Nummer an den eingeordneten Büchern (standardmäßig aus).
+        check(compose.onAllNodesWithTag("biblePosition", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("positionHint").performClick()
+        placeCorrectly(scenario, 3)
+        check(compose.onAllNodesWithTag("biblePosition", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("23_sortieren_hilfe")
+        compose.onNodeWithTag("positionHint").performClick()
+
         placeCorrectly(scenario, 70)
         compose.waitUntilAtLeastOneExists(hasText("Alle 66 Bücher eingeordnet!"), 5_000)
         shot("22_sortieren_geschafft")
