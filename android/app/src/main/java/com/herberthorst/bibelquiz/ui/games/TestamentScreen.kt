@@ -2,6 +2,16 @@ package com.herberthorst.bibelquiz.ui.games
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.runtime.key
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import com.herberthorst.bibelquiz.data.BibleBooks
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -125,6 +135,12 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
             if (LocalShowScores.current || state.mode == TestamentMode.ALL) StatsRow(state)
 
             var hover by remember { mutableStateOf<Testament?>(null) }
+            var otRect by remember { mutableStateOf(Rect.Zero) }
+            var ntRect by remember { mutableStateOf(Rect.Zero) }
+            val inset = with(LocalDensity.current) { 28.dp.toPx() }
+            // Zielpunkt für "Reinschweben": mittig an der Kante der Kiste zur Mitte hin.
+            fun boxEdge(t: Testament): Offset =
+                if (t == Testament.OT) Offset(otRect.center.x, otRect.bottom - inset) else Offset(ntRect.center.x, ntRect.top + inset)
             var selected by remember { mutableStateOf<Int?>(null) }
             val feedback = state.feedback
             fun assignSelected(t: Testament) {
@@ -139,7 +155,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
                 highlighted = hover == Testament.OT,
                 newest = feedback?.takeIf { it.correct && it.answer == Testament.OT }?.book,
                 onClick = { assignSelected(Testament.OT) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).onGloballyPositioned { otRect = it.boundsInRoot() },
             )
             Box(Modifier.fillMaxWidth().height(150.dp).zIndex(1f), contentAlignment = Alignment.Center) {
                 if (state.finished) {
@@ -150,6 +166,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
                         selected = selected,
                         onSelect = { selected = if (selected == it) null else it },
                         onHover = { hover = it },
+                        boxEdge = ::boxEdge,
                         onDrop = { slot, t ->
                             selected = null
                             viewModel.assign(slot, t)
@@ -163,7 +180,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
                 highlighted = hover == Testament.NT,
                 newest = feedback?.takeIf { it.correct && it.answer == Testament.NT }?.book,
                 onClick = { assignSelected(Testament.NT) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).onGloballyPositioned { ntRect = it.boundsInRoot() },
             )
         }
     }
@@ -284,28 +301,38 @@ private fun BookHand(
     selected: Int?,
     onSelect: (Int) -> Unit,
     onHover: (Testament?) -> Unit,
+    boxEdge: (Testament) -> Offset,
     onDrop: (Int, Testament) -> Unit,
 ) {
-    var dragging by remember { mutableStateOf<Int?>(null) }
+    var active by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             state.hand.forEachIndexed { slot, book ->
-                // Falsch abgelegt: kurz rot zeigen, dann rückt ein neues Buch nach.
-                val wrong = state.feedback?.takeIf { !it.correct && it.slot == slot }
                 Box(
-                    Modifier.weight(1f).height(96.dp).zIndex(if (dragging == slot) 2f else 0f),
+                    Modifier.weight(1f).height(96.dp).zIndex(if (active == slot) 2f else 0f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BookSlot(
-                        slot = slot,
-                        book = book,
-                        wrong = wrong,
-                        selected = selected == slot,
-                        onSelect = { onSelect(slot) },
-                        onDragState = { active -> dragging = if (active) slot else null },
-                        onHover = onHover,
-                        onDrop = { onDrop(slot, it) },
-                    )
+                    if (book == null) {
+                        Surface(
+                            color = Color.Transparent,
+                            shape = MaterialTheme.shapes.large,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {}
+                    } else {
+                        key(book) {
+                            BookSlot(
+                                slot = slot,
+                                book = book,
+                                selected = selected == slot,
+                                onSelect = { onSelect(slot) },
+                                onActive = { on -> active = if (on) slot else if (active == slot) null else active },
+                                onHover = onHover,
+                                boxEdge = boxEdge,
+                                onDrop = { onDrop(slot, it) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -324,43 +351,43 @@ private fun BookHand(
     }
 }
 
+/**
+ * Eine Buchkarte. Beim Ziehen klebt sie direkt am Finger. Richtig: sie schwebt
+ * schrumpfend an die Kante der Kiste und taucht dort ein. Falsch: sie wird rot,
+ * rüttelt an Ort und Stelle und fliegt seitlich aus dem Bildschirm.
+ */
 @Composable
 private fun BookSlot(
     slot: Int,
-    book: String?,
-    wrong: TestamentFeedback?,
+    book: String,
     selected: Boolean,
     onSelect: () -> Unit,
-    onDragState: (Boolean) -> Unit,
+    onActive: (Boolean) -> Unit,
     onHover: (Testament?) -> Unit,
+    boxEdge: (Testament) -> Offset,
     onDrop: (Testament) -> Unit,
 ) {
     val colors = LocalQuizColors.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val threshold = with(LocalDensity.current) { 70.dp.toPx() }
+    val density = LocalDensity.current
+    val threshold = with(density) { 70.dp.toPx() }
+    val screenWidth = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
 
-    var showWrong by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(wrong?.id) {
-        if (wrong != null) {
-            showWrong = wrong.book
-            delay(900)
-            showWrong = null
-        }
-    }
-    val title = showWrong ?: book
-    if (title == null) {
-        Surface(
-            color = Color.Transparent,
-            shape = MaterialTheme.shapes.large,
-            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
-            modifier = Modifier.fillMaxSize(),
-        ) {}
-        return
-    }
-    val isWrong = showWrong != null
-    val offset = remember(book, wrong?.id) { Animatable(Offset.Zero, Offset.VectorConverter) }
+    // Fingerposition direkt als State: keine Verzögerung, kein Wegdriften.
+    var drag by remember { mutableStateOf(Offset.Zero) }
+    var dragging by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    var wrong by remember { mutableStateOf(false) }
+    var restCenter by remember { mutableStateOf(Offset.Zero) }
+    val anim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val scale = remember { Animatable(0.6f) }
+    val fade = remember { Animatable(1f) }
+    val tilt = remember { Animatable(0f) }
+
+    // Neues Buch erscheint mit kleinem Aufploppen.
+    LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
 
     fun target(y: Float): Testament? = when {
         y < -threshold -> Testament.OT
@@ -368,61 +395,90 @@ private fun BookSlot(
         else -> null
     }
 
+    fun release() {
+        val t = target(drag.y)
+        dragging = false
+        scope.launch {
+            anim.snapTo(drag)
+            if (t == null) {
+                onHover(null)
+                anim.animateTo(Offset.Zero, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium))
+                onActive(false)
+                return@launch
+            }
+            leaving = true
+            if (BibleBooks.testamentOf(book) == t) {
+                haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                // An die Kante der Kiste schweben, kleiner werden und eintauchen.
+                val goal = boxEdge(t) - restCenter
+                coroutineScope {
+                    launch { anim.animateTo(goal, tween(320, easing = FastOutSlowInEasing)) }
+                    launch { scale.animateTo(0.25f, tween(320, easing = FastOutSlowInEasing)) }
+                    launch { fade.animateTo(0f, tween(140, delayMillis = 200)) }
+                }
+            } else {
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                wrong = true
+                // Nur die Karte rüttelt, dort wo sie losgelassen wurde.
+                val here = anim.value
+                for (dx in listOf(18f, -16f, 12f, -9f, 5f, 0f)) anim.animateTo(here + Offset(dx, 0f), tween(40))
+                val side = if (here.x + restCenter.x < screenWidth / 2) -1f else 1f
+                coroutineScope {
+                    launch { anim.animateTo(Offset(side * screenWidth, here.y - threshold * 0.3f), tween(300, easing = FastOutLinearInEasing)) }
+                    launch { tilt.animateTo(side * 25f, tween(300)) }
+                }
+            }
+            onHover(null)
+            onActive(false)
+            onDrop(t)
+        }
+    }
+
     val cardColor by animateColorAsState(
         when {
-            isWrong -> colors.wrongContainer
+            wrong -> colors.wrongContainer
             selected -> scheme.primaryContainer
             else -> scheme.surfaceContainerLowest
         },
-        animationSpec = tween(150),
+        animationSpec = tween(120),
         label = "card",
     )
-    val moving = offset.value != Offset.Zero
+    val position = if (dragging) drag else anim.value
     Surface(
         color = cardColor,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(2.dp, if (isWrong) colors.wrong else if (selected) scheme.primary else scheme.outlineVariant),
+        border = BorderStroke(2.dp, if (wrong) colors.wrong else if (selected) scheme.primary else scheme.outlineVariant),
+        shadowElevation = if (dragging || leaving) 10.dp else 2.dp,
         modifier = Modifier
-            .offset { IntOffset(offset.value.x.roundToInt(), offset.value.y.roundToInt()) }
-            .fillMaxSize()
-            .rotate(offset.value.x / 30f)
-            .shadow(if (moving) 12.dp else 3.dp, MaterialTheme.shapes.large)
-            .testTag("handCard$slot")
-            .pointerInput(book, isWrong) {
-                if (isWrong) return@pointerInput
-                detectTapGestures { onSelect() }
+            .onGloballyPositioned { restCenter = it.boundsInRoot().center }
+            .offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                alpha = fade.value
+                rotationZ = tilt.value
             }
-            .pointerInput(book, isWrong) {
-                if (isWrong) return@pointerInput
+            .fillMaxSize()
+            .testTag("handCard$slot")
+            .pointerInput(book) {
+                detectTapGestures { if (!leaving) onSelect() }
+            }
+            .pointerInput(book) {
                 detectDragGestures(
-                    onDragStart = { onDragState(true) },
-                    onDragEnd = {
-                        val t = target(offset.value.y)
-                        onHover(null)
-                        scope.launch {
-                            if (t == null) {
-                                offset.animateTo(Offset.Zero, spring())
-                                onDragState(false)
-                            } else {
-                                haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                onDragState(false)
-                                onDrop(t)
-                            }
-                        }
+                    onDragStart = {
+                        if (leaving) return@detectDragGestures
+                        scope.launch { anim.stop() }
+                        drag = anim.value
+                        dragging = true
+                        onActive(true)
                     },
-                    onDragCancel = {
-                        onHover(null)
-                        scope.launch {
-                            offset.animateTo(Offset.Zero, spring())
-                            onDragState(false)
-                        }
-                    },
-                ) { change, drag ->
+                    onDragEnd = { if (dragging) release() },
+                    onDragCancel = { if (dragging) release() },
+                ) { change, amount ->
+                    if (!dragging) return@detectDragGestures
                     change.consume()
-                    scope.launch {
-                        offset.snapTo(offset.value + drag)
-                        onHover(target(offset.value.y))
-                    }
+                    drag += amount
+                    onHover(target(drag.y))
                 }
             },
     ) {
@@ -432,21 +488,18 @@ private fun BookSlot(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // "1. Korinther" nicht nach der Zahl umbrechen und Wörter nie trennen: lieber kleiner.
-            val label = title.replace(". ", ".\u00A0")
+            val label = book.replace(". ", ".\u00A0")
             BasicText(
                 label,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    color = if (isWrong) colors.onWrongContainer else scheme.onSurface,
+                    color = if (wrong) colors.onWrongContainer else scheme.onSurface,
                 ),
                 maxLines = if (' ' in label) 2 else 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 18.sp),
             )
-            if (isWrong) {
-                Text("Falsch", style = MaterialTheme.typography.labelMedium, color = colors.wrong)
-            }
         }
     }
 }

@@ -7,6 +7,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.Espresso
+import com.herberthorst.bibelquiz.data.AdvanceDelay
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
@@ -94,7 +98,7 @@ class AppUiTest {
         compose.onAllNodesWithTag("passage")[0].assertIsDisplayed()
 
         // Kein Weiter-Button: nach kurzer Pause kommt automatisch die nächste Frage.
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1600))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2100))
         compose.waitForIdle()
         assertNotEquals(first, questionText())
 
@@ -123,7 +127,7 @@ class AppUiTest {
         compose.mainClock.advanceTimeBy(300)
         compose.onNodeWithTag("passage").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithTag("tipButton").performTouchInput { up() }
+        compose.onRoot().performTouchInput { up() } // der Tipp-Button ist dann schon weg
         compose.mainClock.autoAdvance = true
         compose.onAllNodesWithTag("passage")[0].assertIsDisplayed()
         compose.onNodeWithTag("bookChip").assertIsDisplayed()
@@ -140,13 +144,51 @@ class AppUiTest {
     }
 
     @Test
+    fun manualAdvanceWaitsForWeiter() {
+        app.container.store.advanceDelay = AdvanceDelay.MANUAL
+        launch()
+        waitForQuestion()
+        val first = questionText()
+        compose.onNodeWithTag("answer0").performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(4000))
+        compose.waitForIdle()
+        assertEquals(first, questionText())
+        compose.onNodeWithTag("nextButton").performClick()
+        assertNotEquals(first, questionText())
+        compose.onNodeWithTag("nextButton").assertDoesNotExist()
+    }
+
+    @Test
+    fun filterResetNeedsLongHold() {
+        launch()
+        waitForQuestion()
+        compose.onNodeWithTag("filterButton").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Fragen auswählen"), 5_000)
+        compose.onNodeWithTag("category_type:Zitate").performClick()
+        compose.onNodeWithTag("resetFilter").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("resetFilter").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithTag("resetFilter").performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Auswahl zurückgesetzt").assertDoesNotExist()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("resetFilter").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1600)
+        compose.onNodeWithTag("resetFilter").performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitUntilAtLeastOneExists(hasText("Auswahl zurückgesetzt"), 5_000)
+    }
+
+    @Test
     fun filterLimitsCategories() {
         launch()
         waitForQuestion()
         compose.onNodeWithTag("filterButton").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Fragen auswählen"), 5_000)
         compose.onNodeWithTag("category_type:Zitate").performClick()
-        compose.onNodeWithTag("applyFilter").performClick()
+        // Schließen übernimmt die Auswahl.
+        Espresso.pressBack()
         compose.waitUntilAtLeastOneExists(hasText("2 Kategorien"), 5_000)
         assertEquals(setOf("type:Allgemeine Fragen", "zahlen"), app.container.store.quizFilter.categories)
     }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -97,21 +98,32 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(260)
         captureScreenRoboImage(File(dir, "01b_quiz_tipp_halten.png").path)
         compose.mainClock.advanceTimeBy(400)
-        compose.onNodeWithTag("tipButton").performTouchInput { up() }
+        compose.onRoot().performTouchInput { up() }
         compose.mainClock.autoAdvance = true
         shot("01c_quiz_tipp")
 
         compose.onNodeWithTag("answer${correctSlot()}").performClick()
         shot("02_quiz_richtig")
-        idle(1600)
+        idle(2100)
 
         compose.onNodeWithTag("answer${(correctSlot() + 1) % 4}").performClick()
         shot("03_quiz_falsch")
-        idle(1600)
+        idle(2100)
 
         compose.onNodeWithTag("reviewButton").performClick()
         shot("04_quiz_vorherige_frage")
         scenario.close()
+    }
+
+    @Test
+    fun quizManualLargeFont() {
+        app.container.store.advanceDelay = com.herberthorst.bibelquiz.data.AdvanceDelay.MANUAL
+        app.container.store.questionSize = com.herberthorst.bibelquiz.data.QuestionSize.LARGE
+        start(seed = 4)
+        waitForQuestion()
+        compose.onNodeWithTag("answer${(correctSlot() + 1) % 4}").performClick()
+        idle(2500)
+        shot("02b_quiz_manuell_weiter_gross")
     }
 
     @Test
@@ -123,7 +135,7 @@ class ScreenshotTest {
         start()
         waitForQuestion()
         compose.onNodeWithTag("answer${correctSlot()}").performClick()
-        idle(1600)
+        idle(2100)
         compose.waitUntilAtLeastOneExists(hasText("Runde geschafft!"), 5_000)
         shot("05_quiz_runde_geschafft")
     }
@@ -138,7 +150,17 @@ class ScreenshotTest {
         compose.onNodeWithTag("book_2. Mose").performClick()
         shot("06_fragen_auswaehlen")
         compose.onNodeWithText("Falsche Fragen wiederholen").performScrollTo()
+        compose.onNodeWithTag("resetFilter").performScrollTo()
         shot("07_fragen_auswaehlen_unten")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("resetFilter").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(800)
+        captureScreenRoboImage(File(dir, "07b_zuruecksetzen_halten.png").path)
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("resetFilter").performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitUntilAtLeastOneExists(hasText("Auswahl zurückgesetzt"), 5_000)
+        shot("07c_zurueckgesetzt")
     }
 
     @Test
@@ -268,16 +290,39 @@ class ScreenshotTest {
             moveBy(androidx.compose.ui.geometry.Offset(0f, -60f))
         }
         shot("12_at_oder_nt_ziehen")
+        compose.onNodeWithTag("handCard1").performTouchInput { moveBy(Offset(0f, 60f)) }
         compose.onNodeWithTag("handCard1").performTouchInput { up() }
         compose.waitForIdle()
 
         repeat(6) { place(right = true, slot = it) }
-        place(right = false, slot = 2)
-        compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeBy(200)
-        captureScreenRoboImage(File(dir, "13_at_oder_nt_falsch.png").path)
+        // Richtig gezogen: schwebt schrumpfend an die Kante der Kiste.
+        val right = handBook(0)!!
+        dragCard(0, if (BibleBooks.testamentOf(right) == Testament.OT) -1f else 1f)
+        compose.mainClock.advanceTimeBy(180)
+        captureScreenRoboImage(File(dir, "12b_at_oder_nt_reinschweben.png").path)
         compose.mainClock.autoAdvance = true
         idle(1000)
+
+        // Falsch gezogen: rot, rüttelt an Ort und Stelle, fliegt seitlich raus.
+        val wrong = handBook(2)!!
+        dragCard(2, if (BibleBooks.testamentOf(wrong) == Testament.OT) 1f else -1f)
+        compose.mainClock.advanceTimeBy(140)
+        captureScreenRoboImage(File(dir, "13_at_oder_nt_falsch.png").path)
+        compose.mainClock.advanceTimeBy(400)
+        captureScreenRoboImage(File(dir, "13b_at_oder_nt_rausfliegen.png").path)
+        compose.mainClock.autoAdvance = true
+        idle(1000)
+        check(app.container.store.best(Area.TESTAMENT) >= 0)
+    }
+
+    /** Karte per Finger nach oben (-1) oder unten (1) ziehen und loslassen; Uhr bleibt angehalten. */
+    private fun dragCard(slot: Int, direction: Float) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("handCard$slot").performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(4f, direction * 35f)) }
+            up()
+        }
     }
 
     @Test

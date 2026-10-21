@@ -63,6 +63,11 @@ import com.herberthorst.bibelquiz.BuildConfig
 import com.herberthorst.bibelquiz.data.CatalogMeta
 import com.herberthorst.bibelquiz.data.CatalogType
 import com.herberthorst.bibelquiz.data.ThemeMode
+import com.herberthorst.bibelquiz.data.AdvanceDelay
+import com.herberthorst.bibelquiz.data.QuestionSize
+import com.herberthorst.bibelquiz.ui.theme.QuoteStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
 
 private data class PickedFile(val name: String, val bytes: ByteArray)
@@ -72,6 +77,10 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     themeMode: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit,
+    questionSize: QuestionSize,
+    onQuestionSizeChange: (QuestionSize) -> Unit,
+    advanceDelay: AdvanceDelay,
+    onAdvanceDelayChange: (AdvanceDelay) -> Unit,
     showBook: Boolean,
     onShowBookChange: (Boolean) -> Unit,
     showScores: Boolean,
@@ -117,7 +126,8 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             SettingsCard("Darstellung") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
+                SettingLabel("Farbschema")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     ThemeMode.entries.forEachIndexed { i, mode ->
                         SegmentedButton(
                             selected = themeMode == mode,
@@ -126,6 +136,41 @@ fun SettingsScreen(
                         ) { Text(mode.label) }
                     }
                 }
+                SettingLabel("Schriftgröße der Frage")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    QuestionSize.entries.forEachIndexed { i, size ->
+                        SegmentedButton(
+                            selected = questionSize == size,
+                            onClick = { onQuestionSizeChange(size) },
+                            shape = SegmentedButtonDefaults.itemShape(i, QuestionSize.entries.size),
+                            icon = {},
+                            modifier = Modifier.testTag("size_${size.name}"),
+                        ) { Text("Aa", fontSize = (size.sp - 6).sp, fontFamily = FontFamily.Serif) }
+                    }
+                }
+                Text(
+                    "„Selig sind, die Frieden stiften …“",
+                    style = QuoteStyle.copy(fontSize = questionSize.sp.sp, lineHeight = (questionSize.sp * 1.4f).sp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                SettingLabel("Weiter zur nächsten Frage nach")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    AdvanceDelay.entries.forEachIndexed { i, delay ->
+                        SegmentedButton(
+                            selected = advanceDelay == delay,
+                            onClick = { onAdvanceDelayChange(delay) },
+                            shape = SegmentedButtonDefaults.itemShape(i, AdvanceDelay.entries.size),
+                            icon = {},
+                            modifier = Modifier.testTag("delay_${delay.name}"),
+                        ) { Text(delay.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+                Text(
+                    if (advanceDelay == AdvanceDelay.MANUAL) "Nach dem Antworten erscheint ein „Weiter“-Button." else "Danach kommt die nächste Frage automatisch.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+                )
             }
 
             SettingsCard("Quiz-Hilfen") {
@@ -345,4 +390,14 @@ private fun RadioRow(selected: Boolean, label: String, onClick: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun SettingLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+    )
 }

@@ -59,6 +59,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -218,22 +219,35 @@ internal fun InsertSortBody(viewModel: InsertSortViewModel, modifier: Modifier =
             )
         }
 
-        // Das gezogene Buch schwebt über allem – etwas über dem Finger, damit
-        // die Einfügelinie darunter sichtbar bleibt.
+        // Das gezogene Buch schwebt als kleines Schild über dem Finger, damit es
+        // wenig verdeckt und die Einfügelinie darunter sichtbar bleibt.
         drag?.let { d ->
-            val above = d.pointer - origin - Offset(d.grab.x, d.size.height * 1.15f)
-            // Ganz oben ist kein Platz über dem Finger: dann darunter zeigen.
-            val topLeft = if (above.y >= 0f) above else above + Offset(0f, d.size.height * 1.3f)
-            BookCard(
-                book = d.book,
-                container = MaterialTheme.colorScheme.primaryContainer,
-                border = MaterialTheme.colorScheme.primary,
+            val p = d.pointer - origin
+            val gap = with(density) { 16.dp.toPx() }
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = CircleShape,
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                shadowElevation = 8.dp,
                 modifier = Modifier
-                    .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
-                    .size(with(density) { d.size.width.toDp() }, with(density) { d.size.height.toDp() })
-                    .rotate(-2f)
-                    .shadow(14.dp, MaterialTheme.shapes.medium),
-            )
+                    .testTag("dragBook")
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        layout(placeable.width, placeable.height) {
+                            val x = (p.x - placeable.width / 2f).coerceIn(0f, (constraints.maxWidth - placeable.width).toFloat().coerceAtLeast(0f))
+                            val above = p.y - placeable.height - gap
+                            val y = if (above >= 0f) above else p.y + gap
+                            placeable.place(x.roundToInt(), y.roundToInt())
+                        }
+                    },
+            ) {
+                Text(
+                    d.book,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
         }
     }
 }

@@ -3,6 +3,8 @@ package com.herberthorst.bibelquiz.quiz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.herberthorst.bibelquiz.AppContainer
+import com.herberthorst.bibelquiz.data.AdvanceDelay
+import com.herberthorst.bibelquiz.data.QuestionSize
 import com.herberthorst.bibelquiz.data.Question
 import com.herberthorst.bibelquiz.data.QuizCategories
 import com.herberthorst.bibelquiz.data.QuizCategory
@@ -33,7 +35,11 @@ data class QuizUiState(
     val noQuestions: Boolean = false,
     /** Bibelbuch schon vor dem Tipp anzeigen (Hilfe, standardmäßig aus). */
     val showBook: Boolean = false,
+    val questionSize: QuestionSize = QuestionSize.NORMAL,
+    val advanceDelay: AdvanceDelay = AdvanceDelay.TWO,
 ) {
+    /** Beantwortet und im manuellen Modus: wartet auf "Weiter". */
+    val waitingForNext: Boolean get() = selectedSlot != null && advanceDelay == AdvanceDelay.MANUAL
     val finished: Boolean get() = !loading && current == null && !noQuestions
 }
 
@@ -93,10 +99,28 @@ class QuizViewModel(
         game.answer(slot, store.quizFilter.repeatWrong)
         store.difficulty = game.difficulty
         publish(selectedSlot = slot, tipVisible = true)
+        val wait = store.advanceDelay.millis ?: return // manuell: wartet auf next()
         advanceJob = viewModelScope.launch {
-            delay(ADVANCE_DELAY_MS)
+            delay(wait)
             advance()
         }
+    }
+
+    /** Manuell weiter zur nächsten Frage. */
+    fun next() {
+        if (_state.value.selectedSlot == null) return
+        advanceJob?.cancel()
+        advance()
+    }
+
+    fun setQuestionSize(size: QuestionSize) {
+        store.questionSize = size
+        _state.update { it.copy(questionSize = size) }
+    }
+
+    fun setAdvanceDelay(delay: AdvanceDelay) {
+        store.advanceDelay = delay
+        _state.update { it.copy(advanceDelay = delay) }
     }
 
     fun setShowBook(show: Boolean) {
@@ -154,11 +178,13 @@ class QuizViewModel(
             filter = store.quizFilter,
             noQuestions = game.total == 0,
             showBook = store.showBook,
+            questionSize = store.questionSize,
+            advanceDelay = store.advanceDelay,
         )
     }
 
     companion object {
-        /** Pause nach einer Antwort, dann geht es automatisch weiter (wie in der Web-App). */
-        const val ADVANCE_DELAY_MS = 1500L
+        /** Standard-Pause nach einer Antwort, dann geht es automatisch weiter. */
+        val ADVANCE_DELAY_MS: Long = AdvanceDelay.TWO.millis!!
     }
 }

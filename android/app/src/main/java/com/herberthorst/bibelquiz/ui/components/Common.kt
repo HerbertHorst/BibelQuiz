@@ -1,5 +1,19 @@
 package com.herberthorst.bibelquiz.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -87,3 +101,30 @@ fun StatPill(
         }
     }
 }
+
+/**
+ * Auslösen erst nach [holdMs] Gedrückthalten; [progress] läuft dabei von 0 bis 1
+ * (für einen Füllbalken). Für Bedienhilfen wird zusätzlich ein normaler Klick angeboten.
+ */
+fun Modifier.holdToTrigger(
+    enabled: Boolean,
+    holdMs: Int,
+    progress: Animatable<Float, AnimationVector1D>,
+    scope: CoroutineScope,
+    label: String,
+    onTrigger: () -> Unit,
+): Modifier = this
+    .semantics {
+        role = Role.Button
+        if (enabled) onClick(label = label) { onTrigger(); true } else disabled()
+    }
+    .pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        detectTapGestures(onPress = {
+            val fill = scope.launch { progress.animateTo(1f, tween(holdMs, easing = LinearEasing)) }
+            val released = withTimeoutOrNull(holdMs.toLong()) { tryAwaitRelease() }
+            fill.cancel()
+            if (released == null) onTrigger()
+            scope.launch { progress.animateTo(0f, tween(150)) }
+        })
+    }

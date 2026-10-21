@@ -98,6 +98,10 @@ import com.herberthorst.bibelquiz.quiz.PresentedQuestion
 import com.herberthorst.bibelquiz.quiz.QuizUiState
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
+import com.herberthorst.bibelquiz.ui.components.holdToTrigger
+import com.herberthorst.bibelquiz.data.QuestionSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.sp
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import com.herberthorst.bibelquiz.ui.theme.QuoteStyle
@@ -142,6 +146,7 @@ fun QuizScreen(viewModel: QuizViewModel, onMenu: () -> Unit) {
                     onAnswer = viewModel::answer,
                     onTip = viewModel::showTip,
                     onToggleReview = viewModel::toggleReview,
+                    onNext = viewModel::next,
                 )
             }
         }
@@ -152,7 +157,6 @@ fun QuizScreen(viewModel: QuizViewModel, onMenu: () -> Unit) {
             questions = viewModel.allQuestions,
             difficultyMap = viewModel.difficultyMap,
             initial = state.filter,
-            onDismiss = { showFilter = false },
             onApply = {
                 viewModel.applyFilter(it)
                 showFilter = false
@@ -167,6 +171,7 @@ private fun QuizContent(
     onAnswer: (Int) -> Unit,
     onTip: () -> Unit,
     onToggleReview: () -> Unit,
+    onNext: () -> Unit,
 ) {
     val review = state.reviewing
     val presented = review?.presented ?: state.current ?: return
@@ -191,7 +196,14 @@ private fun QuizContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                 ) {
                     if (review != null) ReviewBanner()
-                    QuestionCard(p, tipVisible = tip, showBook = tip || state.showBook)
+                    QuestionCard(
+                        p,
+                        tipVisible = tip,
+                        showBook = tip || state.showBook,
+                        size = state.questionSize,
+                        canTip = review == null && !tip && p.question.passage.isNotBlank(),
+                        onTip = onTip,
+                    )
                     Spacer(Modifier.height(4.dp))
                     p.choices.forEachIndexed { slot, text ->
                         AnswerButton(
@@ -206,12 +218,11 @@ private fun QuizContent(
                 }
             }
         }
-        BottomBar(
-            reviewing = review != null,
-            canTip = review == null && !state.tipVisible && presented.question.passage.isNotBlank(),
-            onToggleReview = onToggleReview,
-            onTip = onTip,
-        )
+        // Unten nur, wenn nötig: zurück aus der vorherigen Frage oder manuell weiter.
+        when {
+            review != null -> BottomButton("Zurück zur aktuellen Frage", "backToCurrent", onToggleReview)
+            state.waitingForNext -> BottomButton("Weiter", "nextButton", onNext)
+        }
     }
 }
 
@@ -232,7 +243,14 @@ private fun ReviewBanner() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuestionCard(presented: PresentedQuestion, tipVisible: Boolean, showBook: Boolean) {
+private fun QuestionCard(
+    presented: PresentedQuestion,
+    tipVisible: Boolean,
+    showBook: Boolean,
+    size: QuestionSize,
+    canTip: Boolean,
+    onTip: () -> Unit,
+) {
     val q = presented.question
     val intro = q.introText.trim()
     val text = if (intro.isNotEmpty() && !q.text.startsWith("\"") && !q.text.startsWith("„")) "„${q.text}“" else q.text
@@ -243,18 +261,23 @@ private fun QuestionCard(presented: PresentedQuestion, tipVisible: Boolean, show
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
-            if (intro.isNotEmpty()) {
-                Text(
-                    intro,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(10.dp))
+            // Kopfzeile: Einleitung links, kleiner Tipp-Button rechts.
+            if (intro.isNotEmpty() || canTip) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 36.dp)) {
+                    Text(
+                        intro,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (canTip) TipChip(onTip)
+                }
+                Spacer(Modifier.height(8.dp))
             }
             Text(
                 text,
-                style = QuoteStyle,
+                style = QuoteStyle.copy(fontSize = size.sp.sp, lineHeight = (size.sp * 1.4f).sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("questionText"),
             )
@@ -398,75 +421,54 @@ private fun openPassage(context: Context, passage: String) {
 }
 
 @Composable
-private fun BottomBar(
-    reviewing: Boolean,
-    canTip: Boolean,
-    onToggleReview: () -> Unit,
-    onTip: () -> Unit,
-) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        if (reviewing) {
-            Button(onClick = onToggleReview, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("backToCurrent")) {
-                Text("Zurück zur aktuellen Frage")
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
-            }
-        } else {
-            HoldTipButton(enabled = canTip, onReveal = onTip, modifier = Modifier.fillMaxWidth().testTag("tipButton"))
-        }
+private fun BottomButton(label: String, tag: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .height(56.dp)
+            .testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
     }
 }
 
-/** Tipp nur nach kurzem Gedrückthalten, damit man ihn nicht aus Versehen aufdeckt. */
+/** Kleiner Tipp-Button oben in der Fragenbox; erst nach kurzem Gedrückthalten. */
 @Composable
-private fun HoldTipButton(enabled: Boolean, onReveal: () -> Unit, modifier: Modifier = Modifier) {
+private fun TipChip(onReveal: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(0f) }
     val reveal by rememberUpdatedState(onReveal)
-    LaunchedEffect(enabled) { progress.snapTo(0f) }
-
     Surface(
         shape = CircleShape,
-        color = if (enabled) scheme.secondaryContainer else scheme.surfaceContainerHigh,
-        contentColor = if (enabled) scheme.onSecondaryContainer else scheme.onSurface.copy(alpha = 0.45f),
-        modifier = modifier
-            .height(56.dp)
-            .semantics {
-                role = Role.Button
-                if (enabled) onClick(label = "Tipp anzeigen") { reveal(); true } else disabled()
-            }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectTapGestures(onPress = {
-                    val fill = scope.launch { progress.animateTo(1f, tween(TIP_HOLD_MS, easing = LinearEasing)) }
-                    val released = withTimeoutOrNull(TIP_HOLD_MS.toLong()) { tryAwaitRelease() }
-                    fill.cancel()
-                    if (released == null) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        reveal()
-                    } else {
-                        scope.launch { progress.animateTo(0f, tween(150)) }
-                    }
-                })
+        color = scheme.secondaryContainer,
+        contentColor = scheme.onSecondaryContainer,
+        modifier = Modifier
+            .height(36.dp)
+            .testTag("tipButton")
+            .holdToTrigger(true, TIP_HOLD_MS, progress, scope, "Tipp anzeigen") {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                reveal()
             },
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(contentAlignment = Alignment.CenterStart) {
             Box(
                 Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress.value)
-                    .background(scheme.secondary.copy(alpha = 0.35f)),
+                    .matchParentSize()
+                    .drawBehind {
+                        drawRect(scheme.secondary.copy(alpha = 0.45f), size = size.copy(width = size.width * progress.value))
+                    },
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (enabled) "Tipp – gedrückt halten" else "Tipp",
-                    style = MaterialTheme.typography.titleSmall,
-                )
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Tipp", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

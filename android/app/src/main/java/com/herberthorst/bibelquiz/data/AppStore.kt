@@ -12,6 +12,14 @@ import kotlinx.serialization.json.Json
 /** Bereiche, die beim App-Start wieder geöffnet werden können. */
 enum class Area { QUIZ, SORT, TESTAMENT }
 
+/** Schriftgröße des Fragetexts im Quiz. */
+enum class QuestionSize(val label: String, val sp: Int) { SMALL("Klein", 18), NORMAL("Normal", 22), LARGE("Groß", 26), XLARGE("Sehr groß", 30) }
+
+/** Wartezeit nach einer Antwort, bevor die nächste Frage kommt; MANUAL = Weiter-Button. */
+enum class AdvanceDelay(val label: String, val millis: Long?) {
+    HALF("0,5 s", 500), ONE("1 s", 1000), TWO("2 s", 2000), THREE("3 s", 3000), MANUAL("Manuell", null),
+}
+
 enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Hell"), DARK("Dunkel") }
 
 /** Persistente Einstellungen und Spielstände (ersetzt localStorage der Web-App). */
@@ -69,6 +77,14 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_SHOW_SCORES, false)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_SCORES, value) }
 
+    var questionSize: QuestionSize
+        get() = prefs.getString(KEY_QUESTION_SIZE, null)?.let { runCatching { QuestionSize.valueOf(it) }.getOrNull() } ?: QuestionSize.NORMAL
+        set(value) = prefs.edit { putString(KEY_QUESTION_SIZE, value.name) }
+
+    var advanceDelay: AdvanceDelay
+        get() = prefs.getString(KEY_ADVANCE_DELAY, null)?.let { runCatching { AdvanceDelay.valueOf(it) }.getOrNull() } ?: AdvanceDelay.TWO
+        set(value) = prefs.edit { putString(KEY_ADVANCE_DELAY, value.name) }
+
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
     fun level(game: Area, default: Int): Int = prefs.getInt("level_${game.name}", default)
@@ -104,6 +120,8 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_INSERT_BEST = "insert_sort_best"
         const val KEY_INSERT_POSITION = "insert_sort_show_position"
         const val KEY_SHOW_SCORES = "show_scores"
+        const val KEY_QUESTION_SIZE = "question_size"
+        const val KEY_ADVANCE_DELAY = "advance_delay"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
     }
 }

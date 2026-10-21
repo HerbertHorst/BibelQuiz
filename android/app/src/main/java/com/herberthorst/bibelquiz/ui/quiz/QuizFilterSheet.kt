@@ -1,6 +1,20 @@
 package com.herberthorst.bibelquiz.ui.quiz
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.herberthorst.bibelquiz.ui.components.holdToTrigger
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,23 +69,26 @@ import com.herberthorst.bibelquiz.data.QuizCategories
 import com.herberthorst.bibelquiz.quiz.DifficultyRange
 import com.herberthorst.bibelquiz.quiz.QuizFilter
 
-/** Bottom-Sheet "Fragen auswählen": Kategorien, Bücher, Schwierigkeit, Wiederholen. */
+/**
+ * Bottom-Sheet "Fragen auswählen": Kategorien, Bücher, Schwierigkeit, Wiederholen.
+ * Schließen übernimmt die Auswahl.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizFilterSheet(
     questions: List<Question>,
     difficultyMap: Map<String, Int>,
     initial: QuizFilter,
-    onDismiss: () -> Unit,
     onApply: (QuizFilter) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var current by remember { mutableStateOf(initial) }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { onApply(current) },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        QuizFilterContent(questions, difficultyMap, initial, onApply)
+        QuizFilterContent(questions, difficultyMap, initial, onChange = { current = it })
     }
 }
 
@@ -81,7 +98,7 @@ fun QuizFilterContent(
     questions: List<Question>,
     difficultyMap: Map<String, Int>,
     initial: QuizFilter,
-    onApply: (QuizFilter) -> Unit,
+    onChange: (QuizFilter) -> Unit,
 ) {
     val categories = remember(questions) { QuizCategories.fromQuestions(questions) }
     val allCategoryIds = categories.map { it.id }.toSet()
@@ -104,22 +121,27 @@ fun QuizFilterContent(
         repeatWrong = repeatWrong,
     )
     val matching = remember(filter.poolSignature, questions) { filter.apply(questions, difficultyMap).size }
+    SideEffect { onChange(filter) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
+    Box(Modifier.fillMaxWidth()) {
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 24.dp)) {
             Text("Fragen auswählen", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Lege fest, welche Fragen im Quiz vorkommen.",
+                if (matching > 0) "$matching Fragen ausgewählt" else "Keine Fragen für diese Auswahl",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (matching > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("filterCount"),
             )
         }
         Spacer(Modifier.height(8.dp))
         Column(
             Modifier
-                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Section("Kategorien") {
@@ -196,27 +218,25 @@ fun QuizFilterContent(
                     Switch(checked = repeatWrong, onCheckedChange = { repeatWrong = it })
                 }
             }
-        }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = {
+            Text(
+                "Zum Weiterspielen einfach dieses Fenster schließen – die Auswahl wird übernommen.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ResetHoldButton {
                 selectedCategories = allCategoryIds
                 excluded = emptySet()
                 difficulty = DifficultyRange.ALL
-            }) { Text("Alles zurücksetzen") }
-            Spacer(Modifier.weight(1f))
-            Button(
-                onClick = { onApply(filter) },
-                enabled = matching > 0,
-                modifier = Modifier.testTag("applyFilter"),
-            ) {
-                Text(if (matching > 0) "$matching Fragen spielen" else "Keine Fragen")
+                repeatWrong = false
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar("Auswahl zurückgesetzt")
+                }
             }
         }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
 
@@ -293,3 +313,43 @@ private fun BookGroupCard(
         }
     }
 }
+
+/** "Auswahl zurücksetzen" erst nach 1,5 Sekunden Gedrückthalten. */
+@Composable
+private fun ResetHoldButton(onReset: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val progress = remember { Animatable(0f) }
+    val reset by rememberUpdatedState(onReset)
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = scheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .testTag("resetFilter")
+            .holdToTrigger(true, RESET_HOLD_MS, progress, scope, "Auswahl zurücksetzen") {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                reset()
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawRect(scheme.error.copy(alpha = 0.3f), size = size.copy(width = size.width * progress.value))
+                    },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Auswahl zurücksetzen – gedrückt halten", style = MaterialTheme.typography.titleSmall)
+            }
+        }
+    }
+}
+
+const val RESET_HOLD_MS = 1500
