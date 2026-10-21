@@ -3,6 +3,7 @@ package com.herberthorst.bibelquiz.games
 import androidx.lifecycle.ViewModel
 import com.herberthorst.bibelquiz.data.AppStore
 import com.herberthorst.bibelquiz.data.Area
+import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.data.BibleBooks.Testament
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,6 +118,8 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
      * wird aus dem verdeckten Stapel aufgefüllt; ein falsches Buch wandert dort
      * hinein (nicht ganz nach oben).
      */
+    private fun inBibleOrder(books: List<String>) = books.sortedBy { BibleBooks.positionOf(it) ?: Int.MAX_VALUE }
+
     fun assign(slot: Int, answer: Testament) {
         val s = _state.value
         val book = s.hand.getOrNull(slot) ?: return
@@ -125,7 +128,8 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
         var placedOt = s.placedOt
         var placedNt = s.placedNt
         if (correct) {
-            if (answer == Testament.OT) placedOt = listOf(book) + placedOt else placedNt = listOf(book) + placedNt
+            // In Bibel-Reihenfolge einsortieren; das neueste Buch hebt die Kiste farbig hervor.
+            if (answer == Testament.OT) placedOt = inBibleOrder(placedOt + book) else placedNt = inBibleOrder(placedNt + book)
         } else {
             deck = game.reinsert(deck, book)
         }

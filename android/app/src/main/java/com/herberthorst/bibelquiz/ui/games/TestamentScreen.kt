@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -60,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -277,10 +280,14 @@ private fun DropBox(
                 ) {
                     for (book in books) {
                         val isNew = book == newest
+                        // Neues Buch steht in Bibel-Reihenfolge, evtl. außerhalb des sichtbaren Bereichs.
+                        val requester = remember { BringIntoViewRequester() }
+                        if (isNew) LaunchedEffect(book) { requester.bringIntoView() }
                         Surface(
                             color = if (isNew) colors.correct else colors.correctContainer,
                             contentColor = if (isNew) Color.White else colors.onCorrectContainer,
                             shape = CircleShape,
+                            modifier = Modifier.bringIntoViewRequester(requester),
                         ) {
                             Text(
                                 book,
@@ -305,6 +312,7 @@ private fun BookHand(
     onDrop: (Int, Testament) -> Unit,
 ) {
     var active by remember { mutableStateOf<Int?>(null) }
+    val deals = remember { mutableStateMapOf<Int, Int>() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             state.hand.forEachIndexed { slot, book ->
@@ -320,7 +328,9 @@ private fun BookHand(
                             modifier = Modifier.fillMaxSize(),
                         ) {}
                     } else {
-                        key(book) {
+                        // Ein falsch zugeordnetes Buch kann in denselben Platz zurückkommen
+                        // (wenn nichts anderes mehr nachrückt): dann frische Karte statt der weggeflogenen.
+                        key(book, deals[slot]) {
                             BookSlot(
                                 slot = slot,
                                 book = book,
@@ -329,7 +339,10 @@ private fun BookHand(
                                 onActive = { on -> active = if (on) slot else if (active == slot) null else active },
                                 onHover = onHover,
                                 boxEdge = boxEdge,
-                                onDrop = { onDrop(slot, it) },
+                                onDrop = {
+                                    deals[slot] = (deals[slot] ?: 0) + 1
+                                    onDrop(slot, it)
+                                },
                             )
                         }
                     }

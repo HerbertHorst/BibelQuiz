@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -335,6 +336,25 @@ class ScreenshotTest {
         idle(1000)
         compose.onNodeWithText("Serie 0").assertExists()
         shot("24_at_oder_nt_mit_punkten")
+    }
+
+    @Test
+    fun lastBooksComeBackAfterWrongDrop() {
+        start(Area.TESTAMENT, seed = 6)
+        compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)
+        repeat(63) { place(right = true) }
+        // Nur noch drei Bücher, nichts rückt nach: falsch gezogene kommen zurück.
+        for (slot in 0 until 3) {
+            val book = handBook(slot)!!
+            dragCard(slot, if (BibleBooks.testamentOf(book) == Testament.OT) 1f else -1f)
+            compose.mainClock.autoAdvance = true
+            idle(1500)
+            compose.onNodeWithTag("handCard$slot").assertIsDisplayed()
+            check(handBook(slot) == book) { "Platz $slot: ${handBook(slot)} statt $book" }
+        }
+        shot("25_at_oder_nt_letzte_zurueck")
+        repeat(3) { place(right = true) }
+        compose.waitUntilAtLeastOneExists(hasText("Alle 66 Bücher sortiert!"), 5_000)
     }
 
     @Test

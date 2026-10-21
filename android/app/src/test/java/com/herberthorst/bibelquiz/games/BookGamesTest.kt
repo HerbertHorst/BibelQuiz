@@ -101,6 +101,10 @@ class BookGamesTest {
         assertTrue(vm.state.value.finished)
         assertEquals(39, vm.state.value.placedOt.size)
         assertEquals(27, vm.state.value.placedNt.size)
+        // Die Kisten stehen in Bibel-Reihenfolge, nicht in Einwurf-Reihenfolge.
+        for (placed in listOf(vm.state.value.placedOt, vm.state.value.placedNt)) {
+            assertEquals(placed.sortedBy { BibleBooks.positionOf(it) }, placed)
+        }
         assertEquals(66, vm.state.value.bestStreak)
 
         vm.setMode(TestamentMode.ENDLESS)

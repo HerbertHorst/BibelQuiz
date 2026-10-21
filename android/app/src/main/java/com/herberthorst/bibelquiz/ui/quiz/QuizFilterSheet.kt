@@ -3,6 +3,16 @@ package com.herberthorst.bibelquiz.ui.quiz
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.SnackbarHost
@@ -137,9 +147,13 @@ fun QuizFilterContent(
             )
         }
         Spacer(Modifier.height(8.dp))
+        // Ruhiges Scrollen: kein Gummiband-Effekt am Ende, sanfterer Schwung und
+        // keine Restbewegung, die beim Loslassen das Fenster nachzucken lässt.
+        CompositionLocalProvider(LocalOverscrollFactory provides null) {
         Column(
             Modifier
-                .verticalScroll(rememberScrollState())
+                .nestedScroll(remember { CalmSheetScroll() })
+                .verticalScroll(rememberScrollState(), flingBehavior = calmFlingBehavior())
                 .navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -234,6 +248,7 @@ fun QuizFilterContent(
                     snackbar.showSnackbar("Auswahl zurückgesetzt")
                 }
             }
+        }
         }
     }
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -353,3 +368,24 @@ private fun ResetHoldButton(onReset: () -> Unit) {
 }
 
 const val RESET_HOLD_MS = 1500
+
+/** Fängt Restbewegungen der Liste ab, damit das Fenster nicht mitwackelt. */
+private class CalmSheetScroll : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        // Nach unten ziehen am Listenanfang darf das Fenster schließen; alles andere bleibt hier.
+        if (source == NestedScrollSource.UserInput && available.y > 0f) Offset.Zero else available
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+}
+
+/** Standard-Schwung, aber gedämpft, damit die Liste nicht davonrast. */
+@Composable
+private fun calmFlingBehavior(): FlingBehavior {
+    val base = ScrollableDefaults.flingBehavior()
+    return remember(base) {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+                with(base) { performFling(initialVelocity * 0.6f) }
+        }
+    }
+}
