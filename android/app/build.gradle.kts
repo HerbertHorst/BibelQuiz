@@ -13,8 +13,8 @@ android {
         applicationId = "com.herberthorst.bibelquiz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 101
-        versionName = "10.1"
+        versionCode = 102
+        versionName = "10.2"
     }
 
     buildTypes {
@@ -70,7 +70,6 @@ dependencies {
     implementation("androidx.browser:browser:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("sh.calvin.reorderable:reorderable:2.5.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 

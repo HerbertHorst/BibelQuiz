@@ -57,11 +57,6 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_SHOW_BOOK, false)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_BOOK, value) }
 
-    /** "Bücher sortieren": Stufen (false) oder bis fertig (true). */
-    var sortInsertMode: Boolean
-        get() = prefs.getBoolean(KEY_SORT_INSERT, false)
-        set(value) = prefs.edit { putBoolean(KEY_SORT_INSERT, value) }
-
     /** Wenigste Fehler beim Einordnen aller 66 Bücher; -1 = noch nie geschafft. */
     var insertSortBest: Int
         get() = prefs.getInt(KEY_INSERT_BEST, -1)
@@ -87,8 +82,10 @@ class AppStore(private val prefs: SharedPreferences) {
 
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
-    fun level(game: Area, default: Int): Int = prefs.getInt("level_${game.name}", default)
-    fun setLevel(game: Area, value: Int) = prefs.edit { putInt("level_${game.name}", value) }
+
+    /** Bestzeit in ms; -1 = noch keine. */
+    fun bestTime(game: Area): Long = prefs.getLong("besttime_${game.name}", -1)
+    fun setBestTime(game: Area, millis: Long) = prefs.edit { putLong("besttime_${game.name}", millis) }
 
     fun resetDifficulty() = prefs.edit { remove(KEY_DIFFICULTY) }
 
@@ -98,6 +95,7 @@ class AppStore(private val prefs: SharedPreferences) {
         for (area in Area.entries) {
             remove("best_${area.name}")
             remove("level_${area.name}")
+            remove("besttime_${area.name}")
         }
         remove(KEY_INSERT_BEST)
     }
@@ -116,7 +114,6 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_DIFFICULTY = "quiz_difficulty"
         const val KEY_TESTAMENT_ENDLESS = "testament_endless"
         const val KEY_SHOW_BOOK = "quiz_show_book"
-        const val KEY_SORT_INSERT = "sort_insert_mode"
         const val KEY_INSERT_BEST = "insert_sort_best"
         const val KEY_INSERT_POSITION = "insert_sort_show_position"
         const val KEY_SHOW_SCORES = "show_scores"

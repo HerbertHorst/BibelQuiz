@@ -11,71 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlin.random.Random
 
-/** Ergebnis einer ausgewerteten Runde; null solange die Runde läuft. */
-enum class RoundResult { WON, LOST }
-
-data class SortUiState(
-    val books: List<String> = emptyList(),
-    val count: Int = BookGameLevels.START,
-    val best: Int = 0,
-    val result: RoundResult? = null,
-    val solution: List<String> = emptyList(),
-    val lutherDiffers: Boolean = false,
-)
-
-class SortViewModel(private val store: AppStore, random: Random = Random.Default) : ViewModel() {
-    private val game = SortGame(random)
-
-    private val _state = MutableStateFlow(
-        SortUiState(count = store.level(Area.SORT, BookGameLevels.START), best = store.best(Area.SORT)),
-    )
-    val state: StateFlow<SortUiState> = _state.asStateFlow()
-
-    init {
-        newRound()
-    }
-
-    fun move(from: Int, to: Int) {
-        if (_state.value.result != null) return
-        _state.update { s ->
-            s.copy(books = s.books.toMutableList().apply { add(to, removeAt(from)) })
-        }
-    }
-
-    fun check() {
-        val s = _state.value
-        if (s.result != null) return
-        if (game.isCorrect(s.books)) {
-            val best = maxOf(s.best, s.count)
-            val next = BookGameLevels.afterWin(s.count)
-            store.setBest(Area.SORT, best)
-            store.setLevel(Area.SORT, next)
-            _state.value = s.copy(result = RoundResult.WON, best = best, count = next)
-        } else {
-            val next = game.afterLoss(s.count)
-            store.setLevel(Area.SORT, next)
-            _state.value = s.copy(
-                result = RoundResult.LOST,
-                solution = game.solution(s.books),
-                lutherDiffers = game.lutherDiffers(s.books),
-                count = next,
-            )
-        }
-    }
-
-    fun newRound() {
-        _state.update {
-            it.copy(books = game.newRound(it.count), result = null, solution = emptyList(), lutherDiffers = false)
-        }
-    }
-
-    /** Nach "Spielstände zurücksetzen": wieder bei 4 Büchern ohne Rekord beginnen. */
-    fun reset() {
-        _state.value = SortUiState()
-        newRound()
-    }
-}
-
 /** Letzte Zuordnung, damit die Oberfläche kurz grün/rot aufleuchten kann. */
 data class TestamentFeedback(val book: String, val slot: Int, val answer: Testament, val correct: Boolean, val id: Int)
 
@@ -92,19 +27,29 @@ data class TestamentUiState(
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val feedback: TestamentFeedback? = null,
+    /** Stoppuhr für "Alle 66 Bücher". */
+    val timer: Stopwatch = Stopwatch(),
+    /** Bestzeit für "Alle 66 Bücher" in ms; -1 = noch keine. */
+    val bestTime: Long = -1,
 ) {
     val remaining: Int get() = hand.count { it != null } + deck.size
     val finished: Boolean get() = mode == TestamentMode.ALL && remaining == 0
 }
 
-class TestamentViewModel(private val store: AppStore, random: Random = Random.Default) : ViewModel() {
+class TestamentViewModel(
+    private val store: AppStore,
+    random: Random = Random.Default,
+    private val clock: () -> Long = monotonicClock,
+) : ViewModel() {
     private val game = TestamentDeck(random)
     private var feedbackId = 0
+    private var visible = true
 
     private val _state = MutableStateFlow(
         TestamentUiState(
             mode = if (store.testamentEndless) TestamentMode.ENDLESS else TestamentMode.ALL,
             bestStreak = store.best(Area.TESTAMENT),
+            bestTime = store.bestTime(Area.TESTAMENT),
         ),
     )
     val state: StateFlow<TestamentUiState> = _state.asStateFlow()
@@ -144,7 +89,20 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
         val streak = if (correct) s.streak + 1 else 0
         val best = maxOf(s.bestStreak, streak)
         if (best > s.bestStreak) store.setBest(Area.TESTAMENT, best)
+        val now = clock()
+        var timer = if (s.mode == TestamentMode.ALL) s.timer.start(now) else s.timer
+        var bestTime = s.bestTime
+        if (s.mode == TestamentMode.ALL && hand.all { it == null } && deck.isEmpty()) {
+            timer = timer.pause(now)
+            val time = timer.elapsed(now)
+            if (bestTime < 0 || time < bestTime) {
+                bestTime = time
+                store.setBestTime(Area.TESTAMENT, time)
+            }
+        }
         _state.value = s.copy(
+            timer = timer,
+            bestTime = bestTime,
             hand = hand,
             deck = deck,
             placedOt = placedOt,
@@ -175,12 +133,29 @@ class TestamentViewModel(private val store: AppStore, random: Random = Random.De
                 wrong = 0,
                 streak = 0,
                 feedback = null,
+                timer = Stopwatch(),
             )
         }
     }
 
+    /** Spielzeit bis jetzt (ms). */
+    fun elapsed(): Long = _state.value.timer.elapsed(clock())
+
+    /** Die Stoppuhr läuft nur, solange das Spiel zu sehen ist. */
+    fun setVisible(visible: Boolean) {
+        this.visible = visible
+        _state.update { s ->
+            val now = clock()
+            when {
+                !visible -> s.copy(timer = s.timer.pause(now))
+                s.timer.started && !s.finished && s.mode == TestamentMode.ALL -> s.copy(timer = s.timer.start(now))
+                else -> s
+            }
+        }
+    }
+
     fun reset() {
-        _state.update { it.copy(bestStreak = 0) }
+        _state.update { it.copy(bestStreak = 0, bestTime = -1) }
         restart()
     }
 
@@ -205,6 +180,9 @@ data class InsertSortUiState(
     val lastPlaced: String? = null,
     /** Das letzte Buch wurde per Antippen an die richtige Stelle gebracht. */
     val revealed: Boolean = false,
+    val timer: Stopwatch = Stopwatch(),
+    /** Bestzeit für alle 66 Bücher in ms; -1 = noch keine. */
+    val bestTime: Long = -1,
 ) {
     val placedCount: Int get() = list.size - if (wrongBook != null) 1 else 0
     val total: Int get() = list.size + deck.size + if (current != null) 1 else 0
@@ -214,20 +192,17 @@ data class InsertSortUiState(
     val placed: List<String> get() = if (wrongBook == null) list else list - wrongBook
 }
 
-class InsertSortViewModel(private val store: AppStore, random: Random = Random.Default) : ViewModel() {
+class InsertSortViewModel(
+    private val store: AppStore,
+    random: Random = Random.Default,
+    private val clock: () -> Long = monotonicClock,
+) : ViewModel() {
     private val game = InsertSortGame(random)
 
-    private val _state = MutableStateFlow(InsertSortUiState(best = store.insertSortBest))
+    private val _state = MutableStateFlow(
+        InsertSortUiState(best = store.insertSortBest, bestTime = store.bestTime(Area.SORT)),
+    )
     val state: StateFlow<InsertSortUiState> = _state.asStateFlow()
-
-    /** Ob "Bücher sortieren" im Modus "Bis fertig" (statt in Stufen) läuft. */
-    private val _active = MutableStateFlow(store.sortInsertMode)
-    val active: StateFlow<Boolean> = _active.asStateFlow()
-
-    fun setActive(active: Boolean) {
-        store.sortInsertMode = active
-        _active.value = active
-    }
 
     /** Hilfe: an eingeordneten Büchern steht ihre Nummer in der Bibel. */
     private val _showPosition = MutableStateFlow(store.insertSortShowPosition)
@@ -249,10 +224,12 @@ class InsertSortViewModel(private val store: AppStore, random: Random = Random.D
         val base = s.placed
         if (index !in 0..base.size) return
         val list = base.toMutableList().apply { add(index, book) }
+        val timer = s.timer.start(clock())
         if (game.fits(base, book, index)) {
-            placed(s.copy(list = list), book, revealed = false)
+            placed(s.copy(list = list, timer = timer), book, revealed = false)
         } else {
             _state.value = s.copy(
+                timer = timer,
                 list = list,
                 current = null,
                 wrongBook = book,
@@ -284,18 +261,43 @@ class InsertSortViewModel(private val store: AppStore, random: Random = Random.D
             store.insertSortBest = next.mistakes
             next = next.copy(best = next.mistakes)
         }
+        if (next.finished) {
+            val now = clock()
+            val timer = next.timer.pause(now)
+            val time = timer.elapsed(now)
+            next = next.copy(timer = timer)
+            if (next.bestTime < 0 || time < next.bestTime) {
+                store.setBestTime(Area.SORT, time)
+                next = next.copy(bestTime = time)
+            }
+        }
         _state.value = next
     }
 
     fun restart() {
         val deck = game.newDeck()
         _state.update {
-            InsertSortUiState(list = deck.take(1), current = deck[1], deck = deck.drop(2), best = it.best)
+            InsertSortUiState(list = deck.take(1), current = deck[1], deck = deck.drop(2), best = it.best, bestTime = it.bestTime)
+        }
+    }
+
+    /** Spielzeit bis jetzt (ms). */
+    fun elapsed(): Long = _state.value.timer.elapsed(clock())
+
+    /** Die Stoppuhr läuft nur, solange das Spiel zu sehen ist. */
+    fun setVisible(visible: Boolean) {
+        _state.update { s ->
+            val now = clock()
+            when {
+                !visible -> s.copy(timer = s.timer.pause(now))
+                s.timer.started && !s.finished -> s.copy(timer = s.timer.start(now))
+                else -> s
+            }
         }
     }
 
     fun reset() {
-        _state.update { it.copy(best = -1) }
+        _state.update { it.copy(best = -1, bestTime = -1) }
         restart()
     }
 }

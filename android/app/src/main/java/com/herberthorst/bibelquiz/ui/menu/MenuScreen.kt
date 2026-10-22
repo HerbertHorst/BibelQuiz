@@ -51,7 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.Screen
-import com.herberthorst.bibelquiz.games.SortViewModel
+import com.herberthorst.bibelquiz.games.InsertSortViewModel
+import com.herberthorst.bibelquiz.games.formatDuration
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
@@ -61,7 +62,7 @@ import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 @Composable
 fun MenuScreen(
     quizViewModel: QuizViewModel,
-    sortViewModel: SortViewModel,
+    sortViewModel: InsertSortViewModel,
     testamentViewModel: TestamentViewModel,
     onOpen: (Screen) -> Unit,
 ) {
@@ -100,9 +101,9 @@ fun MenuScreen(
             ) {
                 GameCard(
                     title = "Bücher sortieren",
-                    description = "Bringe die Bücher in die richtige Reihenfolge",
+                    description = "Ordne alle 66 Bücher in die richtige Reihenfolge",
                     icon = Icons.Rounded.SwapVert,
-                    record = if (!showScores) null else if (sort.best > 0) "Rekord: ${sort.best} Bücher" else "Noch kein Rekord",
+                    record = if (!showScores) null else if (sort.bestTime >= 0) "Bestzeit: ${formatDuration(sort.bestTime)}" else "Noch kein Rekord",
                     tint = MaterialTheme.colorScheme.primaryContainer,
                     onTint = MaterialTheme.colorScheme.onPrimaryContainer,
                     onClick = { onOpen(Screen.SORT) },

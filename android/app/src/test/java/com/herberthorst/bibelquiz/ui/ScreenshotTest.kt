@@ -177,15 +177,6 @@ class ScreenshotTest {
         shot("15b_einstellungen_lernstand")
     }
 
-    @Test
-    fun sortGame() {
-        start(Area.SORT)
-        compose.waitUntilAtLeastOneExists(hasText("Prüfen"), 5_000)
-        shot("09_buecher_sortieren")
-        compose.onNodeWithTag("gameAction").performClick()
-        shot("10_buecher_sortieren_ausgewertet")
-    }
-
     private fun insertVm(scenario: ActivityScenario<MainActivity>): InsertSortViewModel {
         lateinit var vm: InsertSortViewModel
         scenario.onActivity { vm = ViewModelProvider(it)[InsertSortViewModel::class.java] }
@@ -205,10 +196,20 @@ class ScreenshotTest {
     }
 
     @Test
+    fun sortWithScoresShowsStopwatch() {
+        app.container.store.showScores = true
+        val scenario = start(Area.SORT, seed = 12)
+        compose.waitUntilAtLeastOneExists(hasTestTag("trayBook"), 5_000)
+        compose.onNodeWithTag("stopwatch").assertExists()
+        placeCorrectly(scenario, 70)
+        compose.waitUntilAtLeastOneExists(hasTestTag("timeSummary"), 5_000)
+        check(app.container.store.bestTime(Area.SORT) >= 0)
+        shot("26_sortieren_mit_zeit")
+    }
+
+    @Test
     fun insertSortGame() {
         val scenario = start(Area.SORT, seed = 12)
-        compose.waitUntilAtLeastOneExists(hasTestTag("modeInsert"), 5_000)
-        compose.onNodeWithTag("modeInsert").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("trayBook"), 5_000)
         placeCorrectly(scenario, 6)
         shot("19_sortieren_bis_fertig")

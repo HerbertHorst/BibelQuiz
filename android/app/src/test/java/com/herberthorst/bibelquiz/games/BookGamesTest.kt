@@ -19,36 +19,6 @@ class BookGamesTest {
     }
 
     @Test
-    fun `new sort round is never already sorted`() {
-        val game = SortGame(Random(1))
-        repeat(50) {
-            val round = game.newRound(4)
-            assertEquals(4, round.size)
-            assertFalse(game.isCorrect(round))
-        }
-    }
-
-    @Test
-    fun `luther order is accepted as well`() {
-        val game = SortGame()
-        val elberfelder = listOf("Philemon", "Hebräer", "Jakobus", "1. Petrus")
-        val luther = listOf("Philemon", "1. Petrus", "Hebräer", "Jakobus")
-        assertTrue(game.isCorrect(elberfelder))
-        assertTrue(game.isCorrect(luther))
-        assertTrue(game.lutherDiffers(luther))
-        assertEquals(elberfelder, game.solution(luther))
-        assertFalse(game.isCorrect(listOf("Jakobus", "Philemon", "Hebräer", "1. Petrus")))
-    }
-
-    @Test
-    fun `levels grow by two and drop by one in sort game`() {
-        assertEquals(6, BookGameLevels.afterWin(4))
-        assertEquals(66, BookGameLevels.afterWin(65))
-        assertEquals(5, SortGame().afterLoss(6))
-        assertEquals(4, SortGame().afterLoss(4))
-    }
-
-    @Test
     fun `wrong book goes back into the deck but not on top`() {
         val deck = TestamentDeck(Random(3))
         repeat(30) {
@@ -185,19 +155,49 @@ class BookGamesTest {
     }
 
     @Test
-    fun `sort view model moves books and records the best level`() {
+    fun `insert sort stopwatch starts with the first book and keeps the best time`() {
         val store = com.herberthorst.bibelquiz.data.AppStore(FakePrefs())
-        val vm = SortViewModel(store, Random(2))
-        val solution = SortGame().solution(vm.state.value.books)
-        // Bücher per move() in die richtige Reihenfolge bringen.
-        solution.forEachIndexed { target, book ->
-            val from = vm.state.value.books.indexOf(book)
-            vm.move(from, target)
+        var now = 1_000L
+        val vm = InsertSortViewModel(store, Random(4), clock = { now })
+        val game = InsertSortGame()
+        now += 5_000
+        assertEquals(0, vm.elapsed())
+        fun dropRight() = vm.state.value.let { s -> vm.drop(game.correctIndex(s.placed, s.current!!)) }
+        dropRight()
+        now += 2_000
+        assertEquals(2_000, vm.elapsed())
+        // Im Hintergrund läuft die Uhr nicht weiter.
+        vm.setVisible(false)
+        now += 60_000
+        vm.setVisible(true)
+        assertEquals(2_000, vm.elapsed())
+        while (!vm.state.value.finished) {
+            now += 1_000
+            dropRight()
         }
-        vm.check()
-        assertEquals(RoundResult.WON, vm.state.value.result)
-        assertEquals(4, vm.state.value.best)
-        assertEquals(6, vm.state.value.count)
-        assertEquals(4, store.best(com.herberthorst.bibelquiz.data.Area.SORT))
+        val time = vm.elapsed()
+        now += 10_000
+        assertEquals(time, vm.elapsed())
+        assertEquals(time, store.bestTime(com.herberthorst.bibelquiz.data.Area.SORT))
+        assertEquals(time, vm.state.value.bestTime)
+    }
+
+    @Test
+    fun `testament stopwatch runs only for all books`() {
+        val store = com.herberthorst.bibelquiz.data.AppStore(FakePrefs())
+        var now = 0L
+        val vm = TestamentViewModel(store, Random(5), clock = { now })
+        repeat(66) {
+            now += 500
+            vm.placeRight(vm.state.value.hand.indexOfFirst { it != null })
+        }
+        assertTrue(vm.state.value.finished)
+        assertEquals(65 * 500L, vm.elapsed())
+        assertEquals(65 * 500L, store.bestTime(com.herberthorst.bibelquiz.data.Area.TESTAMENT))
+
+        vm.setMode(TestamentMode.ENDLESS)
+        vm.placeRight(0)
+        now += 5_000
+        assertEquals(0, vm.elapsed())
     }
 }

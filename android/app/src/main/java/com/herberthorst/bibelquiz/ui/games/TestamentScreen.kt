@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.data.BibleBooks.Testament
 import com.herberthorst.bibelquiz.games.TestamentFeedback
@@ -107,6 +108,11 @@ import kotlin.math.roundToInt
 @Composable
 fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Stoppuhr pausiert, solange die App im Hintergrund ist.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.setVisible(true)
+        onPauseOrDispose { viewModel.setVisible(false) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -135,7 +141,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
                     ) { Text(mode.label) }
                 }
             }
-            if (LocalShowScores.current || state.mode == TestamentMode.ALL) StatsRow(state)
+            if (LocalShowScores.current || state.mode == TestamentMode.ALL) StatsRow(state, viewModel::elapsed)
 
             var hover by remember { mutableStateOf<Testament?>(null) }
             var otRect by remember { mutableStateOf(Rect.Zero) }
@@ -190,7 +196,7 @@ fun TestamentScreen(viewModel: TestamentViewModel, onMenu: () -> Unit) {
 }
 
 @Composable
-private fun StatsRow(state: TestamentUiState) {
+private fun StatsRow(state: TestamentUiState, elapsed: () -> Long) {
     val colors = LocalQuizColors.current
     Row(
         Modifier.fillMaxWidth(),
@@ -201,7 +207,12 @@ private fun StatsRow(state: TestamentUiState) {
             Stat(Icons.Rounded.Check, "${state.correct}", colors.correct)
             Stat(Icons.Rounded.Close, "${state.wrong}", colors.wrong)
             Stat(Icons.Rounded.LocalFireDepartment, "Serie ${state.streak}", MaterialTheme.colorScheme.secondary)
-            Stat(Icons.Rounded.EmojiEvents, "Beste ${state.bestStreak}", MaterialTheme.colorScheme.secondary)
+            // Bei "Alle 66 Bücher" zählt die Zeit, im Endlos-Modus die beste Serie.
+            if (state.mode == TestamentMode.ALL) {
+                StopwatchLabel(state.timer.running, elapsed)
+            } else {
+                Stat(Icons.Rounded.EmojiEvents, "Beste ${state.bestStreak}", MaterialTheme.colorScheme.secondary)
+            }
         } else {
             Spacer(Modifier.weight(1f))
         }
@@ -536,6 +547,7 @@ private fun FinishedCard(state: TestamentUiState, onRestart: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 15.sp,
             )
+            if (LocalShowScores.current) TimeSummary(state.timer.elapsed(0), state.bestTime)
             Spacer(Modifier.height(10.dp))
             Button(onClick = onRestart) { Text("Nochmal") }
         }

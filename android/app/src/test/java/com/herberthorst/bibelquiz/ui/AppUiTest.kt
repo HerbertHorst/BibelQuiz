@@ -80,12 +80,12 @@ class AppUiTest {
         waitForQuestion()
         scenario.back()
         compose.onNodeWithText("Bücher sortieren").performClick()
-        compose.onNodeWithText("Prüfen").assertIsDisplayed()
+        compose.waitUntilAtLeastOneExists(hasTestTag("trayBook"), 5_000)
         assertEquals(Area.SORT, app.container.store.lastArea)
         scenario.close()
 
         launch()
-        compose.waitUntilAtLeastOneExists(hasText("Prüfen"), 5_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("trayBook"), 5_000)
         compose.onNodeWithText("Bücher sortieren").assertIsDisplayed()
     }
 

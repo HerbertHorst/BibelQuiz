@@ -29,7 +29,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.herberthorst.bibelquiz.data.Area
 import com.herberthorst.bibelquiz.data.ThemeMode
 import com.herberthorst.bibelquiz.games.InsertSortViewModel
-import com.herberthorst.bibelquiz.games.SortViewModel
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
@@ -83,7 +82,6 @@ private val StackSaver = Saver<List<Screen>, String>(
 @Composable
 fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
     val quizViewModel = viewModel { QuizViewModel(container, container.random) }
-    val sortViewModel = viewModel { SortViewModel(container.store, container.random) }
     val insertSortViewModel = viewModel { InsertSortViewModel(container.store, container.random) }
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
@@ -126,12 +124,12 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                 when (screen) {
                     Screen.MENU -> MenuScreen(
                         quizViewModel = quizViewModel,
-                        sortViewModel = sortViewModel,
+                        sortViewModel = insertSortViewModel,
                         testamentViewModel = testamentViewModel,
                         onOpen = ::open,
                     )
                     Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, onMenu = ::back)
-                    Screen.SORT -> SortScreen(viewModel = sortViewModel, insertViewModel = insertSortViewModel, onMenu = ::back)
+                    Screen.SORT -> SortScreen(viewModel = insertSortViewModel, onMenu = ::back)
                     Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
                     Screen.SETTINGS -> SettingsScreen(
                         viewModel = settingsViewModel,
@@ -150,7 +148,6 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                         },
                         onProgressReset = {
                             quizViewModel.startRound()
-                            sortViewModel.reset()
                             insertSortViewModel.reset()
                             testamentViewModel.reset()
                         },

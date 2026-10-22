@@ -161,7 +161,7 @@ internal fun InsertSortBody(viewModel: InsertSortViewModel, modifier: Modifier =
 
     Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
-            ProgressRow(state)
+            ProgressRow(state, viewModel::elapsed)
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
                 FilterChip(
                     selected = showPosition,
@@ -293,7 +293,7 @@ private fun InsertLine(y: Float) {
 }
 
 @Composable
-private fun ProgressRow(state: InsertSortUiState) {
+private fun ProgressRow(state: InsertSortUiState, elapsed: () -> Long) {
     val colors = LocalQuizColors.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -306,12 +306,8 @@ private fun ProgressRow(state: InsertSortUiState) {
         Icon(Icons.Rounded.Close, null, tint = colors.wrong, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text("${state.mistakes} Fehler", style = MaterialTheme.typography.labelLarge)
-        if (state.best >= 0) {
-            Spacer(Modifier.width(14.dp))
-            Icon(Icons.Rounded.EmojiEvents, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Bestwert ${state.best}", style = MaterialTheme.typography.labelLarge)
-        }
+        Spacer(Modifier.width(14.dp))
+        StopwatchLabel(state.timer.running, elapsed)
     }
 }
 
@@ -451,6 +447,7 @@ private fun Tray(
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                     )
+                    if (LocalShowScores.current) TimeSummary(state.timer.elapsed(0), state.bestTime)
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = onRestart, modifier = Modifier.testTag("insertRestart")) { Text("Nochmal") }
                 }
