@@ -18,6 +18,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private val _catalogs = MutableStateFlow(emptyList<CatalogMeta>())
     val catalogs: StateFlow<List<CatalogMeta>> = _catalogs.asStateFlow()
 
+    /** Anzahl eigener Änderungen: (geändert, neu). */
+    private val _editCount = MutableStateFlow(0 to 0)
+    val editCount: StateFlow<Pair<Int, Int>> = _editCount.asStateFlow()
+
     /** Kurze Rückmeldung für die Snackbar. */
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -83,5 +87,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     private suspend fun refreshList() {
         _catalogs.value = withContext(Dispatchers.IO) { container.catalogs.listInstalled() }
+        val edits = withContext(Dispatchers.IO) { container.edits.load() }
+        _editCount.value = edits.count { !it.added } to edits.count { it.added }
     }
 }

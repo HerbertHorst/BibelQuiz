@@ -369,11 +369,13 @@ private fun ResetHoldButton(onReset: () -> Unit) {
 
 const val RESET_HOLD_MS = 1500
 
-/** Fängt Restbewegungen der Liste ab, damit das Fenster nicht mitwackelt. */
+/**
+ * Die Liste bewegt das Fenster nie: Ziehen in der Liste scrollt nur. Zum Schließen
+ * zieht man an Griff oder Überschrift; dort federt das Fenster sauber zurück oder
+ * gleitet animiert hinaus (über die Liste blieb es sonst halb gezogen stehen).
+ */
 private class CalmSheetScroll : NestedScrollConnection {
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-        // Nach unten ziehen am Listenanfang darf das Fenster schließen; alles andere bleibt hier.
-        if (source == NestedScrollSource.UserInput && available.y > 0f) Offset.Zero else available
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = available
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }

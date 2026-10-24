@@ -28,7 +28,7 @@ class CatalogRepositoryTest {
         assertEquals(listOf("zitate-at", "zitate-nt", "allgemeine-fragen"), repo.listInstalled().map { it.id })
         val questions = repo.loadQuestions()
         assertEquals(834 + 196 + 258, questions.size)
-        assertTrue(questions.all { it.answerIndex in 0..3 && it.choices.size == 4 })
+        assertTrue(questions.all { it.correct.single() in 0..3 && it.choices.size == 4 })
         assertEquals(239, questions.count { it.categoryId == QuizCategories.ZAHLEN_ID })
 
         // Gelöschte Kataloge kommen beim nächsten Start nicht zurück ...
@@ -48,6 +48,6 @@ class CatalogRepositoryTest {
         repo.addOrReplace(CatalogMeta("eigen", "Eigen 2", "Zitate"), mapOf("eigen" to mapOf("Ruth" to listOf(raw, raw.copy(question = "G")))))
         assertEquals(listOf("Eigen 2"), repo.listInstalled().map { it.title })
         assertEquals(2, repo.loadQuestions().size)
-        assertEquals(1, repo.loadQuestions().first().answerIndex)
+        assertEquals(1, repo.loadQuestions().first().correct.single())
     }
 }

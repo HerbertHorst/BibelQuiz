@@ -25,7 +25,7 @@ class QuizGameTest {
         while (!game.isFinished) {
             val current = game.current!!
             seen += current.question.text
-            game.answer(current.correctSlot, repeatWrong = false)
+            game.answer(current.correctSlots.first(), repeatWrong = false)
             game.next()
         }
         assertEquals(questions.map { it.text }.sorted(), seen.sorted())
@@ -39,7 +39,7 @@ class QuizGameTest {
             val game = QuizGame(Random(seed))
             game.startRound(listOf(questions[1]), QuizFilter(), emptyMap())
             val p = game.current!!
-            assertEquals("q2-C", p.choices[p.correctSlot])
+            assertEquals("q2-C", p.choices[p.correctSlots.first()])
             assertEquals(p.question.choices.toSet(), p.choices.toSet())
         }
     }
@@ -48,12 +48,12 @@ class QuizGameTest {
     fun `wrong answer is repeated only when the option is on`() {
         val game = QuizGame(Random(3))
         game.startRound(listOf(questions[0]), QuizFilter(), emptyMap())
-        val wrongSlot = (game.current!!.correctSlot + 1) % 4
+        val wrongSlot = (game.current!!.correctSlots.first() + 1) % 4
         game.answer(wrongSlot, repeatWrong = true)
         assertEquals("q1", game.next()?.question?.text)
 
         game.startRound(listOf(questions[0]), QuizFilter(), emptyMap())
-        game.answer((game.current!!.correctSlot + 1) % 4, repeatWrong = false)
+        game.answer((game.current!!.correctSlots.first() + 1) % 4, repeatWrong = false)
         assertNull(game.next())
         assertTrue(game.isFinished)
     }
@@ -62,11 +62,11 @@ class QuizGameTest {
     fun `answers update the difficulty level`() {
         val game = QuizGame(Random(4))
         game.startRound(listOf(questions[0]), QuizFilter(), emptyMap())
-        game.answer(game.current!!.correctSlot, repeatWrong = false)
+        game.answer(game.current!!.correctSlots.first(), repeatWrong = false)
         assertEquals(Difficulty.DEFAULT - 1, game.difficulty["q1"])
 
         game.startRound(listOf(questions[0]), QuizFilter(), game.difficulty)
-        game.answer((game.current!!.correctSlot + 1) % 4, repeatWrong = false)
+        game.answer((game.current!!.correctSlots.first() + 1) % 4, repeatWrong = false)
         assertEquals(Difficulty.DEFAULT, game.difficulty["q1"])
     }
 
@@ -74,7 +74,7 @@ class QuizGameTest {
     fun `saved session continues with the same question`() {
         val game = QuizGame(Random(5))
         game.startRound(questions, QuizFilter(), emptyMap())
-        game.answer(game.current!!.correctSlot, repeatWrong = false)
+        game.answer(game.current!!.correctSlots.first(), repeatWrong = false)
         game.next()
         val session = game.toSession()
 

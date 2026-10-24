@@ -5,6 +5,7 @@ import android.content.Context
 import com.herberthorst.bibelquiz.data.AppStore
 import com.herberthorst.bibelquiz.data.CatalogIndex
 import com.herberthorst.bibelquiz.data.CatalogRepository
+import com.herberthorst.bibelquiz.data.EditRepository
 import com.herberthorst.bibelquiz.data.Question
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,9 @@ class AppContainer(context: Context) {
 
     val catalogs = CatalogRepository(context.filesDir, AssetCatalogs(context))
 
+    /** Eigene Änderungen und neue Fragen (über die Kataloge gelegt). */
+    val edits = EditRepository(context.filesDir)
+
     /** Zufallsquelle für Fragen und Lernspiele; in Tests fest vorgebbar. */
     var random: Random = Random.Default
 
@@ -43,7 +47,7 @@ class AppContainer(context: Context) {
     suspend fun reload() = loadMutex.withLock {
         val loaded = withContext(Dispatchers.IO) {
             catalogs.ensureSeeded()
-            catalogs.loadQuestions()
+            catalogs.loadQuestions(edits.load())
         }
         _questions.value = loaded
     }

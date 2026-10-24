@@ -75,33 +75,60 @@ class CatalogRepository(
         }
     }
 
-    /** Alle Fragen aller installierten Kataloge, aufbereitet fürs Quiz. */
-    fun loadQuestions(): List<Question> {
+    /**
+     * Alle Fragen aller installierten Kataloge, aufbereitet fürs Quiz. Eigene
+     * Änderungen ([edits]) ersetzen die Originalfrage (gleicher Schlüssel, damit
+     * Lernstand und Spielstand erhalten bleiben); neue Fragen kommen dazu.
+     */
+    fun loadQuestions(edits: List<QuestionEdit> = emptyList()): List<Question> {
+        val byId = edits.associateBy { it.id }
         val result = mutableListOf<Question>()
         val seen = HashSet<String>()
-        for (meta in listInstalled()) {
+        val metas = listInstalled()
+        for (meta in metas) {
             val data = getData(meta.id) ?: continue
             for ((category, books) in data) {
                 for ((book, questions) in books) {
                     for (raw in questions) {
                         val key = "$category/$book/${raw.question}"
                         if (!seen.add(key)) continue
-                        result += Question(
-                            key = key,
-                            text = raw.question,
-                            passage = raw.biblePassageTipp,
-                            choices = listOf(raw.choice1, raw.choice2, raw.choice3, raw.choice4),
-                            answerIndex = (raw.answer - 1).coerceIn(0, 3),
-                            book = book,
-                            type = meta.type,
-                            introText = meta.introText,
-                        )
+                        val edit = byId[key]?.takeIf { !it.added && it.content.isValid }
+                        result += question(key, edit?.content ?: QuestionContent.from(raw), book, meta, category, edit != null, false)
                     }
                 }
             }
         }
+        val metaById = metas.associateBy { it.id }
+        for (edit in edits) {
+            if (!edit.added || !edit.content.isValid || !seen.add(edit.id)) continue
+            val meta = metaById[edit.catalogId] ?: continue
+            result += question(edit.id, edit.content, edit.book, meta, edit.category, edited = false, added = true)
+        }
         return result
     }
+
+    private fun question(
+        key: String,
+        content: QuestionContent,
+        book: String,
+        meta: CatalogMeta,
+        category: String,
+        edited: Boolean,
+        added: Boolean,
+    ) = Question(
+        key = key,
+        text = content.question,
+        passage = content.passage,
+        choices = content.choices,
+        correct = content.correct.toSet(),
+        book = book,
+        type = meta.type,
+        introText = meta.introText,
+        catalogId = meta.id,
+        category = category,
+        edited = edited,
+        added = added,
+    )
 
     private fun dataFile(id: String) = File(dir, "${CatalogImport.slugify(id)}.data.json")
 

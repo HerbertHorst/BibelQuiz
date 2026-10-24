@@ -13,7 +13,7 @@ fun question(
     text = text,
     passage = "1.Mose 1,3",
     choices = listOf("$text-A", "$text-B", "$text-C", "$text-D"),
-    answerIndex = answerIndex,
+    correct = setOf(answerIndex),
     book = book,
     type = type,
     introText = intro,

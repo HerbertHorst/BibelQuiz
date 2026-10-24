@@ -78,6 +78,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +97,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.quiz.PresentedQuestion
+import com.herberthorst.bibelquiz.ui.edit.EditorTarget
+import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
+import com.herberthorst.bibelquiz.ui.edit.QuestionEditorHost
+import androidx.compose.material.icons.rounded.Edit
 import com.herberthorst.bibelquiz.quiz.QuizUiState
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
@@ -107,13 +113,24 @@ import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import com.herberthorst.bibelquiz.ui.theme.QuoteStyle
 
 @Composable
-fun QuizScreen(viewModel: QuizViewModel, onMenu: () -> Unit) {
+fun QuizScreen(viewModel: QuizViewModel, editsViewModel: EditsViewModel, onMenu: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showFilter by rememberSaveable { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<EditorTarget?>(null) }
     val summary = remember(state.filter, state.total) { state.filter.summary(viewModel.allQuestions) }
+
+    val editMessage by editsViewModel.message.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(editMessage) {
+        editMessage?.let {
+            editsViewModel.consumeMessage()
+            snackbar.showSnackbar(it)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AppTopBar(title = "Quiz", subtitle = summary, onBack = onMenu) {
                 // Selten gebraucht, daher oben statt im Daumenbereich.
@@ -127,6 +144,15 @@ fun QuizScreen(viewModel: QuizViewModel, onMenu: () -> Unit) {
                         contentDescription = "Vorherige Frage",
                         tint = if (state.reviewing != null) MaterialTheme.colorScheme.secondary else LocalContentColor.current,
                     )
+                }
+                // Tippfehler entdeckt? Die angezeigte Frage direkt bearbeiten.
+                val shown = (state.reviewing?.presented ?: state.current)?.question
+                IconButton(
+                    onClick = { shown?.let { editing = EditorTarget.existing(it) } },
+                    enabled = shown != null,
+                    modifier = Modifier.testTag("editQuestion"),
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = "Frage bearbeiten")
                 }
                 IconButton(onClick = { showFilter = true }, modifier = Modifier.testTag("filterButton")) {
                     BadgedBox(badge = { if (state.filter.isCustomized) Badge(containerColor = MaterialTheme.colorScheme.secondary) }) {
@@ -151,6 +177,8 @@ fun QuizScreen(viewModel: QuizViewModel, onMenu: () -> Unit) {
             }
         }
     }
+
+    editing?.let { target -> QuestionEditorHost(editsViewModel, target, onClose = { editing = null }) }
 
     if (showFilter) {
         QuizFilterSheet(
@@ -207,9 +235,9 @@ private fun QuizContent(
                     Spacer(Modifier.height(4.dp))
                     p.choices.forEachIndexed { slot, text ->
                         AnswerButton(
-                            letter = "ABCD"[slot],
+                            letter = 'A' + slot,
                             text = text,
-                            state = answerState(slot, sel, p.correctSlot),
+                            state = answerState(slot, sel, p.correctSlots),
                             enabled = sel == null && review == null,
                             onClick = { onAnswer(slot) },
                             modifier = Modifier.testTag("answer$slot"),
@@ -311,10 +339,10 @@ private fun QuestionCard(
 
 private enum class AnswerState { NEUTRAL, CORRECT, WRONG, REVEALED, DIMMED }
 
-private fun answerState(slot: Int, selected: Int?, correct: Int): AnswerState = when {
+private fun answerState(slot: Int, selected: Int?, correct: Set<Int>): AnswerState = when {
     selected == null -> AnswerState.NEUTRAL
-    slot == correct && slot == selected -> AnswerState.CORRECT
-    slot == correct -> AnswerState.REVEALED
+    slot in correct && slot == selected -> AnswerState.CORRECT
+    slot in correct -> AnswerState.REVEALED
     slot == selected -> AnswerState.WRONG
     else -> AnswerState.DIMMED
 }

@@ -46,13 +46,22 @@ data class Question(
     val key: String,
     val text: String,
     val passage: String,
+    /** Antwortmöglichkeiten (mindestens eine; eigene Fragen können mehr oder weniger als vier haben). */
     val choices: List<String>,
-    /** Index (0..3) der richtigen Antwort in [choices]. */
-    val answerIndex: Int,
+    /** Indizes der richtigen Antworten in [choices]; mindestens eine. */
+    val correct: Set<Int>,
     val book: String,
     val type: String,
     val introText: String,
+    /** Herkunft, damit Änderungen der Frage zugeordnet werden können. */
+    val catalogId: String = "",
+    val category: String = "",
+    /** Selbst geändert bzw. selbst hinzugefügt (siehe [QuestionEdit]). */
+    val edited: Boolean = false,
+    val added: Boolean = false,
 ) {
+    val content: QuestionContent get() = QuestionContent(text, choices, correct.sorted(), passage)
+
     /** Quiz-Kategorie, zu der die Frage gehört (siehe [QuizCategories]). */
     val categoryId: String get() = QuizCategories.idFor(type, book)
 }

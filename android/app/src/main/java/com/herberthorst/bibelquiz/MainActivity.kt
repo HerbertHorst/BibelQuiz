@@ -29,6 +29,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.herberthorst.bibelquiz.data.Area
 import com.herberthorst.bibelquiz.data.ThemeMode
 import com.herberthorst.bibelquiz.games.InsertSortViewModel
+import com.herberthorst.bibelquiz.ui.edit.EditsScreen
+import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
@@ -61,7 +63,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { MENU, QUIZ, SORT, TESTAMENT, SETTINGS }
+enum class Screen { MENU, QUIZ, SORT, TESTAMENT, SETTINGS, EDITS }
 
 private fun Area.toScreen() = when (this) {
     Area.QUIZ -> Screen.QUIZ
@@ -85,6 +87,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
     val insertSortViewModel = viewModel { InsertSortViewModel(container.store, container.random) }
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
+    val editsViewModel = viewModel { EditsViewModel(container) }
     val quizState by quizViewModel.state.collectAsStateWithLifecycle()
     var showScores by remember { mutableStateOf(container.store.showScores) }
 
@@ -100,7 +103,8 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
             Screen.TESTAMENT -> container.store.lastArea = Area.TESTAMENT
             else -> Unit
         }
-        stack = listOf(Screen.MENU, screen)
+        // Fragen bearbeiten liegt über den Einstellungen; Zurück führt dorthin.
+        stack = if (screen == Screen.EDITS) stack + screen else listOf(Screen.MENU, screen)
     }
 
     fun back() {
@@ -114,7 +118,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
             AnimatedContent(
                 targetState = current,
                 transitionSpec = {
-                    val forward = targetState != Screen.MENU
+                    val forward = targetState != Screen.MENU && initialState != Screen.EDITS
                     val enter = slideInHorizontally(tween(260)) { w -> if (forward) w / 5 else -w / 5 } + fadeIn(tween(260))
                     val exit = slideOutHorizontally(tween(200)) { w -> if (forward) -w / 5 else w / 5 } + fadeOut(tween(200))
                     enter togetherWith exit
@@ -128,7 +132,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                         testamentViewModel = testamentViewModel,
                         onOpen = ::open,
                     )
-                    Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, onMenu = ::back)
+                    Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, editsViewModel = editsViewModel, onMenu = ::back)
                     Screen.SORT -> SortScreen(viewModel = insertSortViewModel, onMenu = ::back)
                     Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
                     Screen.SETTINGS -> SettingsScreen(
@@ -151,8 +155,10 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                             insertSortViewModel.reset()
                             testamentViewModel.reset()
                         },
+                        onOpenEdits = { open(Screen.EDITS) },
                         onBack = ::back,
                     )
+                    Screen.EDITS -> EditsScreen(viewModel = editsViewModel, onBack = ::back)
                 }
             }
         }

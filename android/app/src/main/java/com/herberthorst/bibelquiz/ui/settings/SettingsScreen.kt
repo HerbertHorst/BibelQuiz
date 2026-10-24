@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileUpload
@@ -87,9 +89,11 @@ fun SettingsScreen(
     showScores: Boolean,
     onShowScoresChange: (Boolean) -> Unit,
     onProgressReset: () -> Unit,
+    onOpenEdits: () -> Unit,
     onBack: () -> Unit,
 ) {
     val catalogs by viewModel.catalogs.collectAsStateWithLifecycle()
+    val editCount by viewModel.editCount.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -232,6 +236,22 @@ fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Hilfe: So muss die Excel-Tabelle aussehen")
                 }
+            }
+
+            SettingsCard("Eigene Fragen & Änderungen", "Tippfehler korrigieren, Fragen hinzufügen, mit Freunden teilen.") {
+                ListItem(
+                    headlineContent = { Text("Fragen bearbeiten") },
+                    supportingContent = {
+                        Text(
+                            if (editCount.first + editCount.second == 0) "Noch keine eigenen Änderungen"
+                            else "${editCount.first} geändert · ${editCount.second} neu hinzugefügt",
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Rounded.EditNote, contentDescription = null) },
+                    trailingContent = { Icon(Icons.Rounded.ChevronRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    modifier = Modifier.clickable(onClick = onOpenEdits).testTag("openEdits"),
+                )
             }
 
             SettingsCard("Lernstand") {

@@ -192,4 +192,32 @@ class AppUiTest {
         compose.waitUntilAtLeastOneExists(hasText("2 Kategorien"), 5_000)
         assertEquals(setOf("type:Allgemeine Fragen", "zahlen"), app.container.store.quizFilter.categories)
     }
+
+    @Test
+    fun filterSheetNeverHangsHalfPulled() {
+        launch()
+        waitForQuestion()
+        compose.onNodeWithTag("filterButton").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Fragen auswählen"), 5_000)
+        compose.waitForIdle()
+        fun top() = compose.onNodeWithTag("filterCount").fetchSemanticsNode().boundsInRoot.top
+        val start = top()
+        fun pull(tag: String, step: Float, delay: Long) = compose.onNodeWithTag(tag).performTouchInput {
+            down(center)
+            repeat(5) { moveBy(androidx.compose.ui.geometry.Offset(0f, step), delayMillis = delay) }
+            up()
+        }
+        // In der Liste ziehen scrollt nur, das Fenster bleibt, wo es ist.
+        pull("category_type:Zitate", 15f, 40)
+        compose.waitForIdle()
+        assertEquals(start, top(), 1f)
+        // An der Überschrift kurz ziehen: federt zurück.
+        pull("filterCount", 12f, 40)
+        compose.waitForIdle()
+        assertEquals(start, top(), 1f)
+        // An der Überschrift nach unten wischen: gleitet hinaus und übernimmt die Auswahl.
+        compose.onNodeWithTag("category_type:Zitate").performClick()
+        pull("filterCount", 20f, 10)
+        compose.waitUntilAtLeastOneExists(hasText("2 Kategorien"), 5_000)
+    }
 }

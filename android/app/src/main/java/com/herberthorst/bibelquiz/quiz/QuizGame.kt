@@ -8,7 +8,8 @@ data class PresentedQuestion(
     val question: Question,
     /** Angezeigte Antworttexte in Slot-Reihenfolge A–D. */
     val choices: List<String>,
-    val correctSlot: Int,
+    /** Slots der richtigen Antworten (eigene Fragen dürfen mehrere haben). */
+    val correctSlots: Set<Int>,
 )
 
 /** Eine bereits beantwortete Frage (für "Vorherige Frage ansehen"). */
@@ -16,7 +17,7 @@ data class AnsweredQuestion(
     val presented: PresentedQuestion,
     val selectedSlot: Int,
 ) {
-    val wasCorrect: Boolean get() = selectedSlot == presented.correctSlot
+    val wasCorrect: Boolean get() = selectedSlot in presented.correctSlots
 }
 
 /**
@@ -98,7 +99,7 @@ class QuizGame(
     }
 
     /**
-     * Wertet die Antwort im Slot [slot] (0..3) aus. Bei aktivem "Falsche Fragen
+     * Wertet die Antwort im Slot [slot] aus; jede richtige Antwort zählt. Bei aktivem "Falsche Fragen
      * wiederholen" wandert eine falsch beantwortete Frage zurück in den Pool.
      */
     fun answer(slot: Int, repeatWrong: Boolean): AnsweredQuestion {
@@ -126,7 +127,7 @@ class QuizGame(
         return PresentedQuestion(
             question = question,
             choices = order.map { question.choices[it] },
-            correctSlot = order.indexOf(question.answerIndex),
+            correctSlots = question.correct.map { order.indexOf(it) }.toSet(),
         )
     }
 }

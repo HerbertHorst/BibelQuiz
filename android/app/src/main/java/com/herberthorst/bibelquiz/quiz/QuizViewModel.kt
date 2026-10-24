@@ -67,7 +67,7 @@ class QuizViewModel(
             container.questions.filterNotNull().collect { loaded ->
                 val first = questions.isEmpty()
                 questions = loaded
-                if (first) resumeOrStart() else startRound()
+                if (first) resumeOrStart() else refresh()
             }
         }
     }
@@ -77,6 +77,22 @@ class QuizViewModel(
         val session = store.quizSession
         val restored = session != null && game.restore(session, questions, filter, store.difficulty)
         if (!restored) game.startRound(questions, filter, store.difficulty)
+        publish(selectedSlot = null)
+    }
+
+    /**
+     * Fragen wurden neu geladen (Import, Bearbeiten): Runde mit den neuen Inhalten
+     * fortsetzen. Eine gerade beantwortete Frage wird dabei weitergeschaltet.
+     */
+    private fun refresh() {
+        val answered = _state.value.selectedSlot != null
+        cancelAdvance()
+        val filter = store.quizFilter
+        if (!game.restore(game.toSession(), questions, filter, store.difficulty)) {
+            game.startRound(questions, filter, store.difficulty)
+        } else if (answered) {
+            game.next()
+        }
         publish(selectedSlot = null)
     }
 

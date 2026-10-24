@@ -30,6 +30,9 @@ import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
 import com.herberthorst.bibelquiz.quiz.QuizFilter
+import androidx.compose.ui.test.performTextReplacement
+import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,7 +83,7 @@ class ScreenshotTest {
         val question = compose.onNodeWithTag("questionText").fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.Text)!!.first().text.trim('„', '“')
         val q = app.container.questions.value!!.first { it.text == question || "„${it.text}“" == question }
-        val right = q.choices[q.answerIndex]
+        val right = q.choices[q.correct.first()]
         return (0..3).first { slot ->
             compose.onNodeWithTag("answer$slot").fetchSemanticsNode().config
                 .getOrNull(SemanticsProperties.Text)?.any { it.text == right } == true
@@ -383,5 +386,81 @@ class ScreenshotTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("handCard0"), 5_000)
         repeat(8) { place(right = true, slot = it) }
         shot("18_at_oder_nt_hell")
+    }
+
+    /** Wartet auf Hintergrundarbeit (Speichern, Neuladen), die über den Main-Looper zurückkommt. */
+    private fun settle(condition: () -> Boolean) {
+        repeat(100) {
+            if (condition()) return
+            Thread.sleep(20)
+            idle(50)
+        }
+        check(condition()) { "Bedingung nicht erfüllt" }
+    }
+
+    private fun editsVm(scenario: ActivityScenario<MainActivity>): EditsViewModel {
+        lateinit var vm: EditsViewModel
+        scenario.onActivity { vm = ViewModelProvider(it)[EditsViewModel::class.java] }
+        return vm
+    }
+
+    @Test
+    fun questionEditorAndSharing() {
+        val scenario = start()
+        waitForQuestion()
+        val before = app.container.questions.value!!.size
+        // Im Quiz: Stift antippen, Tippfehler korrigieren, zweite richtige Antwort, Antwort dazu.
+        compose.onNodeWithTag("editQuestion").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("questionField"), 5_000)
+        compose.onNodeWithTag("questionField").performTextReplacement("Korrigierte Frage?")
+        compose.onNodeWithTag("addChoice").performScrollTo().performClick()
+        compose.onNodeWithTag("choice4").performTextReplacement("Neue Antwort")
+        compose.onNodeWithTag("correct4").performClick()
+        compose.onNodeWithTag("removeChoice3").performScrollTo().performClick()
+        shot("28_frage_bearbeiten")
+        compose.onNodeWithTag("saveQuestion").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Korrigierte Frage?", substring = true), 5_000)
+        val edit = app.container.edits.load().single()
+        assertEquals("Korrigierte Frage?", edit.content.question)
+        assertEquals(4, edit.content.choices.size)
+        assertEquals(2, edit.content.correct.size)
+        assertEquals(before, app.container.questions.value!!.size)
+
+        // Einstellungen > Fragen bearbeiten: Änderungen nachvollziehen, neue Frage anlegen.
+        scenario.back()
+        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
+        compose.onNodeWithTag("openEdits").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editRow"), 5_000)
+        compose.onNodeWithTag("addQuestion").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("questionField"), 5_000)
+        compose.onNodeWithTag("bookPicker").performClick()
+        compose.onNodeWithText("Ruth").performScrollTo().performClick()
+        compose.onNodeWithTag("questionField").performTextReplacement("Wo du hingehst, da will ich auch hingehen.")
+        listOf("Ruth", "Noomi", "Orpa", "Boas").forEachIndexed { i, t -> compose.onNodeWithTag("choice$i").performScrollTo().performTextReplacement(t) }
+        shot("29_neue_frage")
+        compose.onNodeWithTag("saveQuestion").performClick()
+        settle { app.container.edits.load().size == 2 }
+        settle { app.container.questions.value!!.size == before + 1 }
+        idle(500)
+        shot("30_fragen_aenderungen")
+
+        // Teilen öffnet das Teilen-Menü mit der Datei.
+        compose.onNodeWithTag("shareEdits").performClick()
+        scenario.onActivity {
+            val intent = shadowOf(it).nextStartedActivity
+            assertEquals(android.content.Intent.ACTION_CHOOSER, intent.action)
+        }
+
+        // Freund hat dieselbe Frage anders geändert: Zusammenführen mit Auswahl.
+        val friend = edit.copy(content = edit.content.copy(question = "Frage vom Freund?"), changedAt = 5)
+        val other = edit.copy(id = "neu/freund", original = null, book = "Ruth", content = edit.content.copy(question = "Ganz neue Frage vom Freund"))
+        val json = app.container.edits.export(listOf(friend, other))
+        editsVm(scenario).importShared(json.toByteArray())
+        compose.waitUntilAtLeastOneExists(hasTestTag("theirs0"), 5_000)
+        compose.onNodeWithTag("theirs0").performClick()
+        shot("31_zusammenfuehren")
+        compose.onNodeWithTag("mergeDone").performClick()
+        settle { app.container.edits.load().size == 3 }
+        assertEquals("Frage vom Freund?", app.container.edits.load().first { it.id == edit.id }.content.question)
     }
 }
