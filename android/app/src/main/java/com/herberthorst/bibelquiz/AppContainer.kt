@@ -7,6 +7,7 @@ import com.herberthorst.bibelquiz.data.CatalogIndex
 import com.herberthorst.bibelquiz.data.CatalogRepository
 import com.herberthorst.bibelquiz.data.EditRepository
 import com.herberthorst.bibelquiz.data.Question
+import com.herberthorst.bibelquiz.stories.StoryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,11 @@ class AppContainer(context: Context) {
 
     /** Eigene Änderungen und neue Fragen (über die Kataloge gelegt). */
     val edits = EditRepository(context.filesDir)
+
+    /** Rätsel-Geschichten; mitgeliefert als Excel-Datei in den Assets. */
+    val stories = StoryRepository(context.filesDir) {
+        context.assets.open("stories/raetsel-geschichten.xlsx").use { it.readBytes() }
+    }
 
     /** Zufallsquelle für Fragen und Lernspiele; in Tests fest vorgebbar. */
     var random: Random = Random.Default

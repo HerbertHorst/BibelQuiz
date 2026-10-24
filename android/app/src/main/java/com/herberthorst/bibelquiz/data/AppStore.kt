@@ -4,13 +4,15 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.herberthorst.bibelquiz.quiz.QuizFilter
 import com.herberthorst.bibelquiz.quiz.QuizSession
+import com.herberthorst.bibelquiz.stories.StorySession
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** Bereiche, die beim App-Start wieder geöffnet werden können. */
-enum class Area { QUIZ, SORT, TESTAMENT }
+enum class Area { QUIZ, SORT, TESTAMENT, STORIES }
 
 /** Schriftgröße des Fragetexts im Quiz. */
 enum class QuestionSize(val label: String, val sp: Int) { SMALL("Klein", 18), NORMAL("Normal", 22), LARGE("Groß", 26), XLARGE("Sehr groß", 30) }
@@ -80,6 +82,21 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = prefs.getString(KEY_ADVANCE_DELAY, null)?.let { runCatching { AdvanceDelay.valueOf(it) }.getOrNull() } ?: AdvanceDelay.TWO
         set(value) = prefs.edit { putString(KEY_ADVANCE_DELAY, value.name) }
 
+    /** Rätsel-Geschichten: Reihenfolge, aktuelle Geschichte, aufgedeckte Tipps. */
+    var storySession: StorySession?
+        get() = read(KEY_STORY_SESSION, StorySession.serializer())
+        set(value) = if (value == null) prefs.edit { remove(KEY_STORY_SESSION) } else write(KEY_STORY_SESSION, StorySession.serializer(), value)
+
+    /** Ids der gelösten Rätsel-Geschichten. */
+    var solvedStories: Set<String>
+        get() = read(KEY_STORIES_SOLVED, stringListSerializer)?.toSet() ?: emptySet()
+        set(value) = write(KEY_STORIES_SOLVED, stringListSerializer, value.toList())
+
+    /** Rätsel-Geschichten automatisch vorlesen. */
+    var storyAutoRead: Boolean
+        get() = prefs.getBoolean(KEY_STORY_AUTO_READ, true)
+        set(value) = prefs.edit { putBoolean(KEY_STORY_AUTO_READ, value) }
+
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
 
@@ -98,6 +115,8 @@ class AppStore(private val prefs: SharedPreferences) {
             remove("besttime_${area.name}")
         }
         remove(KEY_INSERT_BEST)
+        remove(KEY_STORY_SESSION)
+        remove(KEY_STORIES_SOLVED)
     }
 
     private fun <T> read(key: String, serializer: KSerializer<T>): T? =
@@ -119,6 +138,10 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_SHOW_SCORES = "show_scores"
         const val KEY_QUESTION_SIZE = "question_size"
         const val KEY_ADVANCE_DELAY = "advance_delay"
+        const val KEY_STORY_SESSION = "story_session"
+        const val KEY_STORIES_SOLVED = "stories_solved"
+        const val KEY_STORY_AUTO_READ = "story_auto_read"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
+        val stringListSerializer = ListSerializer(String.serializer())
     }
 }

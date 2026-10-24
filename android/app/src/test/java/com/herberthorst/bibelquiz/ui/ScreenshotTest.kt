@@ -33,6 +33,10 @@ import com.herberthorst.bibelquiz.quiz.QuizFilter
 import androidx.compose.ui.test.performTextReplacement
 import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
 import org.junit.Assert.assertEquals
+import com.herberthorst.bibelquiz.stories.GuessPart
+import com.herberthorst.bibelquiz.stories.StoriesViewModel
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -371,6 +375,70 @@ class ScreenshotTest {
         repeat(66) { place(right = true) }
         compose.waitUntilAtLeastOneExists(hasText("Alle 66 Bücher sortiert!"), 5_000)
         shot("14_at_oder_nt_geschafft")
+    }
+
+    private fun storiesVm(scenario: ActivityScenario<MainActivity>): StoriesViewModel {
+        lateinit var vm: StoriesViewModel
+        scenario.onActivity { vm = ViewModelProvider(it)[StoriesViewModel::class.java] }
+        return vm
+    }
+
+    private fun guess(text: String) {
+        compose.onNodeWithTag("guessInput").performTextClearance()
+        compose.onNodeWithTag("guessInput").performTextInput(text)
+        compose.onNodeWithTag("guessButton").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun stories() {
+        val scenario = start(Area.STORIES, seed = 7)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyText"), 15_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 5_000)
+        shot("32_raetsel_geschichte")
+        val story = storiesVm(scenario).state.value.current!!
+
+        // Zwei Tippstufen aufdecken und ein Buch eintippen (Vorschläge erscheinen).
+        compose.onNodeWithTag("tipButton").performClick()
+        compose.onNodeWithTag("tipButton").performClick()
+        compose.onNodeWithTag("guessInput").performTextInput(story.answer.book.take(3))
+        compose.onNodeWithTag("tips").performScrollTo()
+        shot("33_raetsel_tipps")
+
+        // Falsches Buch: rot. Richtiges Buch, falsches Kapitel: Buch grün.
+        val wrongBook = if (story.answer.book == "Daniel") "Esther" else "Daniel"
+        guess("$wrongBook 3")
+        check(storiesVm(scenario).state.value.lastGuess!!.bookPart == GuessPart.WRONG)
+        val wrongChapter = (1..200).first { it !in story.answer.chapters }
+        guess("${story.answer.book} $wrongChapter")
+        check(storiesVm(scenario).state.value.bookFound)
+        compose.onNodeWithTag("bookBox").performScrollTo()
+        shot("34_raetsel_buch_gruen")
+
+        guess("${story.answer.book} ${story.answer.chapters.first()}")
+        compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
+        check(storiesVm(scenario).state.value.solved)
+        shot("35_raetsel_geloest")
+
+        compose.onNodeWithTag("nextStory").performClick()
+        compose.waitForIdle()
+        check(storiesVm(scenario).state.value.current!!.id != story.id)
+        compose.onNodeWithTag("storyMenu").performClick()
+        shot("36_raetsel_menue")
+    }
+
+    @Test
+    fun storiesLight() {
+        val scenario = start(Area.STORIES, theme = ThemeMode.LIGHT, seed = 3)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 15_000)
+        compose.onNodeWithTag("tipButton").performClick()
+        guess("Mose 3")
+        shot("37_raetsel_hell")
+        compose.onNodeWithTag("giveUpButton").performScrollTo().performClick()
+        compose.onNodeWithTag("confirmGiveUp").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
+        check(storiesVm(scenario).state.value.gaveUp)
+        shot("38_raetsel_aufgeloest_hell")
     }
 
     @Test

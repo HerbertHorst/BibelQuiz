@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#EEF6EA"/>
+<path d="M60 280 Q100 120 260 40" fill="none" stroke="#9A6A3A" stroke-width="8" stroke-linecap="round"/>
+<line x1="260" y1="40" x2="300" y2="150" stroke="#2B2A33" stroke-width="2"/>
+<path d="M300 150 q0 16 -10 16 q-8 0 -8 -8" fill="none" stroke="#6F7883" stroke-width="4"/>
+<g transform="translate(300 210)"><rect x="-60" y="-40" width="120" height="80" rx="12" fill="#6B4523" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-60 -10 H40 Q60 -10 60 10 Q60 30 40 30 H-60" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="34" cy="10" r="7" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><rect x="-40" y="-56" width="70" height="26" fill="#7FB37F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="-5" y="-38" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#4E8A3E" text-anchor="middle">€</text></g>
+<path d="M290 166 L300 170" stroke="#6F7883" stroke-width="4"/>
+<circle cx="420" cy="250" r="12" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="440" cy="270" r="12" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="400" cy="274" r="12" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

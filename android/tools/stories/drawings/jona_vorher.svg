@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FCEFF0"/>
+<g transform="translate(170 200)"><path d="M-120 0 A120 120 0 0 0 120 0 Z" fill="#7BB661" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-104 0 A104 104 0 0 0 104 0 Z" fill="#F2F7E6"/><path d="M-96 0 A96 96 0 0 0 96 0 Z" fill="#D9534F"/><ellipse cx="-50" cy="30" rx="4" ry="7" fill="#2B2A33"/><ellipse cx="-20" cy="50" rx="4" ry="7" fill="#2B2A33"/><ellipse cx="10" cy="40" rx="4" ry="7" fill="#2B2A33"/><ellipse cx="40" cy="26" rx="4" ry="7" fill="#2B2A33"/><ellipse cx="-10" cy="20" rx="4" ry="7" fill="#2B2A33"/><ellipse cx="60" cy="50" rx="4" ry="7" fill="#2B2A33"/></g>
+<g transform="translate(330 110)"><ellipse cx="0" cy="0" rx="5" ry="8" fill="#2B2A33" transform="rotate(30 0 0)"/><ellipse cx="40" cy="-20" rx="5" ry="8" fill="#2B2A33" transform="rotate(30 40 -20)"/><ellipse cx="80" cy="-6" rx="5" ry="8" fill="#2B2A33" transform="rotate(30 80 -6)"/><path d="M-20 10 q-20 4 -30 14 M30 -10 q-20 4 -30 14" fill="none" stroke="#A7AFB9" stroke-width="3" stroke-dasharray="4 6"/></g>
+<text x="380" y="230" font-family="Arial, sans-serif" font-size="40" font-weight="bold" fill="#D9534F" text-anchor="middle" transform="rotate(-10 380 230)">Ptuh!</text>
+</svg>

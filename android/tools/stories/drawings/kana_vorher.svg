@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#EAF4FA"/>
+<rect x="0" y="230" width="480" height="70" fill="#D1E3EE"/>
+<g transform="translate(150 100)"><path d="M-30 0 H40 Q60 0 60 20 V40" fill="none" stroke="#A7AFB9" stroke-width="22" stroke-linecap="round"/><path d="M-30 0 H40 Q60 0 60 20 V40" fill="none" stroke="#2B2A33" stroke-width="3"/><rect x="-50" y="-26" width="30" height="52" rx="6" fill="#6F7883" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><rect x="-6" y="-34" width="30" height="14" rx="6" fill="#3E6FB0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 52 q-8 14 0 20 q8 -6 0 -20" fill="#8EC3E6" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(330 230)"><path d="M-30 0 V-120 Q-30 -150 -10 -160 V-190 H10 V-160 Q30 -150 30 -120 V0 Z" fill="#8EC3E6" opacity="0.8" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-20" y="-110" width="40" height="40" fill="#FFFFFF" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="0" y="-84" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#3E6FB0" text-anchor="middle">H₂O</text></g>
+<g transform="translate(200 240)"><path d="M-16 0 V-50 H16 V0 Z" fill="#8EC3E6" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#22304F"/>
+<circle cx="40" cy="40" r="2.2" fill="#F6E7A6"/><circle cx="100" cy="90" r="2.2" fill="#F6E7A6"/><circle cx="420" cy="50" r="2.2" fill="#F6E7A6"/><circle cx="380" cy="120" r="2.2" fill="#F6E7A6"/><circle cx="60" cy="200" r="2.2" fill="#F6E7A6"/>
+<circle cx="90" cy="60" r="22" fill="#F6E7A6"/><circle cx="99.9" cy="54.5" r="18.7" fill="#22304F"/>
+<g transform="translate(240 160)"><path d="M-62 60 L-72 76 M62 60 L72 76" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="0" r="72" fill="#D9534F" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="0" r="58" fill="#FFF7E6" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 0 V-40 M0 0 L28 14" stroke="#2B2A33" stroke-width="5" stroke-linecap="round"/><circle cx="-50" cy="-66" r="20" fill="#F7D154" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="50" cy="-66" r="20" fill="#F7D154" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-82 -80 l-14 -10 M-88 -60 l-18 0 M82 -80 l14 -10 M88 -60 l18 0" stroke="#F7D154" stroke-width="4" stroke-linecap="round"/></g>
+<text x="240" y="284" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#F7D154" text-anchor="middle">RRRRING!</text>
+</svg>

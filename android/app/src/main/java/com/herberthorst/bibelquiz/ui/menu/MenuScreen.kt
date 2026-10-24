@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import com.herberthorst.bibelquiz.games.InsertSortViewModel
 import com.herberthorst.bibelquiz.games.formatDuration
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
+import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.quiz.summary
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
@@ -64,11 +67,13 @@ fun MenuScreen(
     quizViewModel: QuizViewModel,
     sortViewModel: InsertSortViewModel,
     testamentViewModel: TestamentViewModel,
+    storiesViewModel: StoriesViewModel,
     onOpen: (Screen) -> Unit,
 ) {
     val quiz by quizViewModel.state.collectAsStateWithLifecycle()
     val sort by sortViewModel.state.collectAsStateWithLifecycle()
     val testament by testamentViewModel.state.collectAsStateWithLifecycle()
+    val stories by storiesViewModel.state.collectAsStateWithLifecycle()
     val summary = remember(quiz.filter, quiz.total) { quiz.filter.summary(quizViewModel.allQuestions) }
     val showScores = LocalShowScores.current
     val quizProgress = when {
@@ -120,6 +125,10 @@ fun MenuScreen(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
+            StoriesCard(
+                record = if (!showScores || stories.stories.isEmpty()) null else "${stories.solvedCount} von ${stories.stories.size} gelöst",
+                onClick = { onOpen(Screen.STORIES) },
+            )
             SettingsRow(onClick = { onOpen(Screen.SETTINGS) })
         }
     }
@@ -248,6 +257,46 @@ private fun GameCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/** Breite Karte für die Rätsel-Geschichten (unter den beiden kleinen Lernspielen). */
+@Composable
+private fun StoriesCard(record: String?, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().testTag("storiesCard"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Rätsel-Geschichten", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Hör die Geschichte und finde Buch und Kapitel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (record != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(record, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

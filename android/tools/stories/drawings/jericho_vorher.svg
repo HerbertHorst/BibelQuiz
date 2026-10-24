@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#E9F1E4"/>
+<rect x="30" y="60" width="420" height="200" rx="100" fill="#D96B4B" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="80" y="100" width="320" height="120" rx="60" fill="#7BB661" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="55" y="80" width="370" height="160" rx="80" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10 8"/>
+<g transform="translate(240 160)"><rect x="-60" y="-34" width="120" height="68" rx="10" fill="#2B2A33"/><text x="0" y="6" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#F7D154" text-anchor="middle">RUNDE</text><text x="0" y="30" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">7 / 7</text></g>
+<g transform="translate(420 240)"><circle cx="0" cy="0" r="22" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 -12 V0 L10 6" stroke="#2B2A33" stroke-width="3" fill="none"/></g>
+</svg>

@@ -33,12 +33,14 @@ import com.herberthorst.bibelquiz.ui.edit.EditsScreen
 import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
 import com.herberthorst.bibelquiz.games.TestamentViewModel
 import com.herberthorst.bibelquiz.quiz.QuizViewModel
+import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.games.SortScreen
 import com.herberthorst.bibelquiz.ui.games.TestamentScreen
 import com.herberthorst.bibelquiz.ui.menu.MenuScreen
 import com.herberthorst.bibelquiz.ui.quiz.QuizScreen
 import com.herberthorst.bibelquiz.ui.settings.SettingsScreen
+import com.herberthorst.bibelquiz.ui.stories.StoryScreen
 import com.herberthorst.bibelquiz.ui.settings.SettingsViewModel
 import com.herberthorst.bibelquiz.ui.theme.BibelQuizTheme
 
@@ -63,12 +65,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { MENU, QUIZ, SORT, TESTAMENT, SETTINGS, EDITS }
+enum class Screen { MENU, QUIZ, SORT, TESTAMENT, STORIES, SETTINGS, EDITS }
 
 private fun Area.toScreen() = when (this) {
     Area.QUIZ -> Screen.QUIZ
     Area.SORT -> Screen.SORT
     Area.TESTAMENT -> Screen.TESTAMENT
+    Area.STORIES -> Screen.STORIES
 }
 
 private val StackSaver = Saver<List<Screen>, String>(
@@ -86,6 +89,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
     val quizViewModel = viewModel { QuizViewModel(container, container.random) }
     val insertSortViewModel = viewModel { InsertSortViewModel(container.store, container.random) }
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
+    val storiesViewModel = viewModel { StoriesViewModel(container.store, container.stories, container.random) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
     val editsViewModel = viewModel { EditsViewModel(container) }
     val quizState by quizViewModel.state.collectAsStateWithLifecycle()
@@ -101,6 +105,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
             Screen.QUIZ -> container.store.lastArea = Area.QUIZ
             Screen.SORT -> container.store.lastArea = Area.SORT
             Screen.TESTAMENT -> container.store.lastArea = Area.TESTAMENT
+            Screen.STORIES -> container.store.lastArea = Area.STORIES
             else -> Unit
         }
         // Fragen bearbeiten liegt über den Einstellungen; Zurück führt dorthin.
@@ -130,11 +135,13 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                         quizViewModel = quizViewModel,
                         sortViewModel = insertSortViewModel,
                         testamentViewModel = testamentViewModel,
+                        storiesViewModel = storiesViewModel,
                         onOpen = ::open,
                     )
                     Screen.QUIZ -> QuizScreen(viewModel = quizViewModel, editsViewModel = editsViewModel, onMenu = ::back)
                     Screen.SORT -> SortScreen(viewModel = insertSortViewModel, onMenu = ::back)
                     Screen.TESTAMENT -> TestamentScreen(viewModel = testamentViewModel, onMenu = ::back)
+                    Screen.STORIES -> StoryScreen(viewModel = storiesViewModel, questionSize = quizState.questionSize, onMenu = ::back)
                     Screen.SETTINGS -> SettingsScreen(
                         viewModel = settingsViewModel,
                         themeMode = themeMode,
@@ -154,6 +161,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                             quizViewModel.startRound()
                             insertSortViewModel.reset()
                             testamentViewModel.reset()
+                            storiesViewModel.startOver()
                         },
                         onOpenEdits = { open(Screen.EDITS) },
                         onBack = ::back,
