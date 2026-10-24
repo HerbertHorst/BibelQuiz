@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Restore
@@ -95,6 +96,7 @@ fun SettingsScreen(
 
     var picked by remember { mutableStateOf<PickedFile?>(null) }
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
+    var excelHelp by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -222,6 +224,14 @@ fun SettingsScreen(
                         Text("Standard")
                     }
                 }
+                TextButton(
+                    onClick = { excelHelp = true },
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).testTag("excelHelpButton"),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Hilfe: So muss die Excel-Tabelle aussehen")
+                }
             }
 
             SettingsCard("Lernstand") {
@@ -274,6 +284,8 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (excelHelp) ExcelHelpDialog(onDismiss = { excelHelp = false })
 
     confirm?.let { action ->
         AlertDialog(

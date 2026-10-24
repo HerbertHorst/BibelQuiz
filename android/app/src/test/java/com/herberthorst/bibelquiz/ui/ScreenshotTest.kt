@@ -175,6 +175,9 @@ class ScreenshotTest {
         shot("15_einstellungen")
         compose.onNodeWithText("Spielstände zurücksetzen").performScrollTo()
         shot("15b_einstellungen_lernstand")
+        compose.onNodeWithTag("excelHelpButton").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("excelHelp"), 5_000)
+        shot("27_excel_hilfe")
     }
 
     private fun insertVm(scenario: ActivityScenario<MainActivity>): InsertSortViewModel {

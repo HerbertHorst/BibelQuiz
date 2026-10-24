@@ -103,7 +103,8 @@ object CatalogImport {
     fun fromSheets(sheets: Map<String, List<Map<String, String>>>, base: CatalogMeta): ImportResult {
         val books = linkedMapOf<String, List<RawQuestion>>()
         var skipped = 0
-        for ((sheetName, rows) in sheets) {
+        for ((sheetName, sheetRows) in sheets) {
+            val rows = sheetRows.map(::canonicalColumns)
             val list = rows.mapNotNull { row ->
                 rowToQuestion(row).also { if (it == null && row["question"].orEmpty().isNotBlank()) skipped++ }
             }
@@ -112,6 +113,13 @@ object CatalogImport {
         val data = mapOf(base.category to books)
         return ImportResult(metaFor(base, data), data, skipped)
     }
+
+    private val COLUMNS = listOf("question", "choice1", "choice2", "choice3", "choice4", "answer", "biblePassageTipp")
+        .associateBy { it.lowercase() }
+
+    /** Spaltennamen ohne Rücksicht auf Groß-/Kleinschreibung und Leerzeichen ("Choice 1" = "choice1"). */
+    private fun canonicalColumns(row: Map<String, String>): Map<String, String> =
+        row.mapKeys { (name, _) -> COLUMNS[name.lowercase().replace(" ", "")] ?: name }
 
     /** Eine Zeile -> gültige Frage oder null (fehlende Antwort/Auswahl). */
     fun rowToQuestion(row: Map<String, String>): RawQuestion? {

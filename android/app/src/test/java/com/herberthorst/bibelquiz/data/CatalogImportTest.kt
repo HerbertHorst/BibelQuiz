@@ -76,6 +76,21 @@ class CatalogImportTest {
         assertEquals("Lk 1,1", lukas.biblePassageTipp)
     }
 
+    @Test
+    fun `excel column names ignore case and spaces`() {
+        val bytes = xlsx(
+            "Johannes" to listOf(
+                listOf("Question", "Choice 1", "CHOICE2", "choice3", "Choice4", "Answer", "BiblePassageTipp", "Notiz"),
+                listOf("Im Anfang war …", "das Wort", "Licht", "Gott", "Leben", "1", "Joh 1,1", "egal"),
+            ),
+        )
+        val result = CatalogImport.parse("k.xlsx", bytes, "Excel", CatalogType.ZITATE)
+        val q = result.data.getValue("excel").getValue("Johannes").single()
+        assertEquals("das Wort", q.choice1)
+        assertEquals("Joh 1,1", q.biblePassageTipp)
+        assertEquals(1, q.answer)
+    }
+
     /** Baut eine minimale .xlsx mit Shared Strings (Text) und Zahlenzellen. */
     private fun xlsx(vararg sheets: Pair<String, List<List<String>>>): ByteArray {
         val shared = mutableListOf<String>()
