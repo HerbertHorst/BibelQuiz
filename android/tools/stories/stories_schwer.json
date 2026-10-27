@@ -2,7 +2,7 @@
   {
     "id": "s_jiftach",
     "teaser": "Der Empfang",
-    "story": "Er hatte versprochen, das Erste wegzugeben, was ihn zu Hause begrüßt. Er hatte wohl mit dem Hund gerechnet.",
+    "story": "Er versprach, das Erste zu opfern, was ihm aus seiner Haustür entgegenkommt. Es kam ihm tanzend entgegen.",
     "book": "Richter",
     "chapters": "11",
     "passage": "Richter 11,29-40",
@@ -18,7 +18,7 @@
   {
     "id": "s_achan",
     "teaser": "Inventur",
-    "story": "Weil einer etwas unter seinem Fußboden versteckt hatte, verlor eine ganze Mannschaft gegen einen klaren Außenseiter.",
+    "story": "Weil einer etwas in der Erde vergraben hatte, verloren alle gegen einen Gegner, der eigentlich zu klein war.",
     "book": "Josua",
     "chapters": "7",
     "passage": "Josua 7,1-26",
@@ -66,7 +66,7 @@
   {
     "id": "s_abigajil",
     "teaser": "Der Morgen danach",
-    "story": "Während er feierte, rettete sie ihm mit einem Picknick das Leben. Als er am nächsten Morgen davon erfuhr, half es ihm trotzdem nichts mehr.",
+    "story": "Während er feierte, rettete seine Frau ihm mit Brot, Wein und Feigenkuchen das Leben. Zehn Tage später war er trotzdem tot.",
     "book": "1. Samuel",
     "chapters": "25",
     "passage": "1. Samuel 25,2-42",
@@ -81,15 +81,15 @@
   },
   {
     "id": "s_jael",
-    "teaser": "Warme Milch",
-    "story": "Er suchte bei ihr ein sicheres Versteck und schlief ein. Am Ende hing alles an einem Nagel.",
+    "teaser": "Gute Nacht",
+    "story": "Sie ließ ihn herein, deckte ihn zu und sagte: Fürchte dich nicht. Aufgewacht ist er nicht mehr.",
     "book": "Richter",
     "chapters": "4",
     "passage": "Richter 4,1-24",
     "also": "Richter 5",
     "tips": [
       "Er war ein Heerführer auf der Flucht.",
-      "Der „Nagel“ gehörte zum Zelt.",
+      "Sie benutzte einen Zeltpflock.",
       "Die Frau heißt Jaël."
     ],
     "title": "Debora, Barak und Jaël",
@@ -98,7 +98,7 @@
   {
     "id": "s_abimelech",
     "teaser": "Von oben herab",
-    "story": "Ihn hat eine Hausfrau mit einem Küchengerät erledigt. Genau das wollte er um jeden Preis vertuschen.",
+    "story": "Ihn hat eine Frau mit einem Haushaltsgerät erledigt. Genau das sollte hinterher niemand von ihm sagen können.",
     "book": "Richter",
     "chapters": "9",
     "passage": "Richter 9,1-57",
@@ -146,7 +146,7 @@
   {
     "id": "s_topf",
     "teaser": "Der Koch ist schuld",
-    "story": "Das Essen hätte alle umgebracht. Gerettet hat sie eine Zutat, die man sonst zum Andicken nimmt.",
+    "story": "Im Essen war der Tod. Gerettet hat alle eine Handvoll Mehl.",
     "book": "2. Könige",
     "chapters": "4",
     "passage": "2. Könige 4,38-41",
@@ -178,7 +178,7 @@
   {
     "id": "s_gesetzbuch",
     "teaser": "Fundsache",
-    "story": "Bei Bauarbeiten fand man etwas sehr Altes. Der Chef las es, erschrak und räumte danach im ganzen Land auf.",
+    "story": "Bei Bauarbeiten fand man ein altes Buch. Als der König hörte, was darin stand, zerriss er seine Kleider.",
     "book": "2. Könige",
     "chapters": "22",
     "passage": "2. Könige 22,1-20",
@@ -210,7 +210,7 @@
   {
     "id": "s_nehemia",
     "teaser": "Arbeitsschutz",
-    "story": "Auf dieser Baustelle hatte jeder eine Hand frei – für etwas, das mit Bauen nichts zu tun hatte.",
+    "story": "Auf dieser Baustelle arbeitete man mit einer Hand. In der anderen hielt man etwas, das mit Bauen nichts zu tun hatte.",
     "book": "Nehemia",
     "chapters": "4",
     "passage": "Nehemia 4,1-17",
@@ -242,7 +242,7 @@
   {
     "id": "s_zisterne",
     "teaser": "Alte Lumpen",
-    "story": "Alte Lumpen haben ihm das Leben gerettet. Geliefert hat sie ein Ausländer.",
+    "story": "Mit alten Lumpen holte ihn ein Ausländer aus dem Dreck.",
     "book": "Jeremia",
     "chapters": "38",
     "passage": "Jeremia 38,1-13",
@@ -290,7 +290,7 @@
   {
     "id": "s_amalek",
     "teaser": "Muskelkater",
-    "story": "Er gewann eine Schlacht, ohne einen Schritt zu tun – nur weil zwei Freunde ihm unter die Arme griffen.",
+    "story": "Er gewann eine Schlacht im Sitzen – weil zwei andere ihm unter die Arme griffen.",
     "book": "2. Mose",
     "chapters": "17",
     "passage": "2. Mose 17,8-16",
@@ -322,7 +322,7 @@
   {
     "id": "s_dagon",
     "teaser": "Morgens im Museum",
-    "story": "Jeden Morgen lag die Hauptfigur der Ausstellung am Boden. Am zweiten Tag fehlten ihr Kopf und Hände.",
+    "story": "Zwei Morgen hintereinander lag eine Figur auf dem Gesicht. Beim zweiten Mal fehlten ihr Kopf und Hände.",
     "book": "1. Samuel",
     "chapters": "5",
     "passage": "1. Samuel 5,1-12",
@@ -338,7 +338,7 @@
   {
     "id": "s_eselinnen",
     "teaser": "Vermisst",
-    "story": "Er ging los, um etwas Verlorenes zu suchen, und kam mit einer Krone zurück.",
+    "story": "Er suchte drei Tage lang etwas, das längst gefunden war – und kam mit etwas ganz anderem nach Hause.",
     "book": "1. Samuel",
     "chapters": "9",
     "passage": "1. Samuel 9,1-27",
@@ -370,7 +370,7 @@
   {
     "id": "s_michal",
     "teaser": "Unter der Decke",
-    "story": "Als sie ihn abholen wollten, lag er krank im Bett. In Wahrheit war er gar nicht da.",
+    "story": "Als sie ihn holen wollten, hieß es, er liege krank im Bett. In Wahrheit war er längst weg.",
     "book": "1. Samuel",
     "chapters": "19",
     "passage": "1. Samuel 19,1-18",
@@ -386,7 +386,7 @@
   {
     "id": "s_schaf",
     "teaser": "Ein Rechtsfall",
-    "story": "Der Richter fällte ein hartes Urteil – und erfuhr erst danach, wer der Angeklagte war.",
+    "story": "Der Richter fällte ein hartes Urteil – und erfuhr erst danach, dass er selbst gemeint war.",
     "book": "2. Samuel",
     "chapters": "12",
     "passage": "2. Samuel 12,1-15",
@@ -402,7 +402,7 @@
   {
     "id": "s_ginster",
     "teaser": "Burnout",
-    "story": "Er hatte genug und wollte nur noch sterben. Stattdessen bekam er zweimal Frühstück ans Bett.",
+    "story": "Er wollte nur noch sterben und schlief ein. Zweimal wurde er geweckt, und jedes Mal lag Essen neben seinem Kopf.",
     "book": "1. Könige",
     "chapters": "19",
     "passage": "1. Könige 19,1-18",
@@ -418,7 +418,7 @@
   {
     "id": "s_nebukadnezar",
     "teaser": "Vegetarier",
-    "story": "Er hielt sich für den Größten und wurde über Nacht zum Vegetarier – ganz ohne Teller.",
+    "story": "Noch während er sich selbst lobte, war es vorbei: Danach fraß er Gras.",
     "book": "Daniel",
     "chapters": "4",
     "passage": "Daniel 4,1-34",
@@ -450,7 +450,7 @@
   {
     "id": "s_kaemmerer",
     "teaser": "Mitfahrgelegenheit",
-    "story": "Ein Fremder stieg unterwegs zu. An der nächsten Wasserstelle wurde der Fahrer nass – freiwillig.",
+    "story": "Ein Fremder stieg unterwegs zu. Am nächsten Wasser ließ der Reisende anhalten und stieg hinein – freiwillig.",
     "book": "Apostelgeschichte",
     "chapters": "8",
     "passage": "Apostelgeschichte 8,26-40",
@@ -498,7 +498,7 @@
   {
     "id": "s_philippi",
     "teaser": "Nachtkonzert",
-    "story": "Nach ihrem Mitternachtskonzert standen alle Türen offen, und trotzdem ging keiner nach Hause.",
+    "story": "Nach ihrem Mitternachtskonzert standen alle Türen offen, und trotzdem lief keiner weg.",
     "book": "Apostelgeschichte",
     "chapters": "16",
     "passage": "Apostelgeschichte 16,16-40",
@@ -546,7 +546,7 @@
   {
     "id": "s_betesda",
     "teaser": "Warteschlange",
-    "story": "38 Jahre stand er an und kam nie dran. Dann ging er einfach – und bekam Ärger, weil er sein Bett dabeihatte.",
+    "story": "Er war achtunddreißig Jahre krank und kam am Wasser nie als Erster an. Dann ging er einfach – und bekam Ärger wegen seines Bettes.",
     "book": "Johannes",
     "chapters": "5",
     "passage": "Johannes 5,1-18",
@@ -562,7 +562,7 @@
   {
     "id": "s_zehn",
     "teaser": "Neun fehlen",
-    "story": "Zehn bekamen das gleiche Geschenk. Bedankt hat sich nur der, von dem es keiner erwartet hätte.",
+    "story": "Zehn wurden gleichzeitig beschenkt. Zurück kam nur einer – ausgerechnet ein Fremder.",
     "book": "Lukas",
     "chapters": "17",
     "passage": "Lukas 17,11-19",
@@ -578,7 +578,7 @@
   {
     "id": "s_emmaus",
     "teaser": "Der Groschen fällt",
-    "story": "Sie redeten stundenlang mit ihm über ihn, ohne es zu merken. Als der Groschen fiel, war er weg.",
+    "story": "Sie redeten unterwegs mit ihm über ihn, ohne es zu merken. Als der Groschen fiel, war er weg.",
     "book": "Lukas",
     "chapters": "24",
     "passage": "Lukas 24,13-35",
@@ -594,7 +594,7 @@
   {
     "id": "s_nikodemus",
     "teaser": "Neustart",
-    "story": "Ein alter Mann bekam den Rat, noch einmal auf die Welt zu kommen. Er hatte extra nachts nachgefragt.",
+    "story": "Ein angesehener Lehrer erfuhr, dass er noch einmal geboren werden müsse. Gekommen war er in der Nacht.",
     "book": "Johannes",
     "chapters": "3",
     "passage": "Johannes 3,1-21",
@@ -610,7 +610,7 @@
   {
     "id": "s_thomas",
     "teaser": "Beweisaufnahme",
-    "story": "Er wollte Beweise zum Anfassen. Als er sie bekam, brauchte er sie nicht mehr.",
+    "story": "Er wollte Beweise zum Anfassen und bekam eine Woche später genau dieses Angebot.",
     "book": "Johannes",
     "chapters": "20",
     "passage": "Johannes 20,19-29",
