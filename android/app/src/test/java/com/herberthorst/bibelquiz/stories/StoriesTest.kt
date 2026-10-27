@@ -85,8 +85,10 @@ class StoriesTest {
     fun `bundled workbook has all stories with two pictures each`() {
         val result = StoryImport.parse(bundled)
         assertEquals(emptyList<String>(), result.problems)
-        assertEquals(42, result.stories.size)
-        assertEquals(84, result.images.size)
+        assertEquals(81, result.stories.size)
+        assertEquals(162, result.images.size)
+        assertEquals(39, result.stories.count { it.hard })
+        assertEquals(result.stories.size, result.stories.map { it.id }.toSet().size)
         for (story in result.stories) {
             assertNotNull(story.id, story.imageBefore)
             assertNotNull(story.id, story.imageAfter)
@@ -222,8 +224,38 @@ class StoriesTest {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val repo = StoryRepository(dir) { bundled }
         val stories = repo.load()
-        assertEquals(42, stories.size)
+        assertEquals(81, stories.size)
         assertNotNull(repo.imageFile(stories.first().imageBefore))
         assertTrue(repo.exportXlsx().contentEquals(bundled))
+    }
+
+    @Test
+    fun `level column marks hard stories`() {
+        assertTrue(StoryImport.isHard("schwer"))
+        assertTrue(StoryImport.isHard(" Schwer "))
+        assertTrue(!StoryImport.isHard("leicht"))
+        assertTrue(!StoryImport.isHard(""))
+        val bytes = xlsx(listOf(
+            listOf("Stufe", "Geschichte", "Buch", "Kapitel"),
+            listOf("schwer", "A", "Jona", "1"),
+            listOf("", "B", "Jona", "2"),
+        ))
+        assertEquals(listOf(true, false), StoryImport.parse(bytes).stories.map { it.hard })
+    }
+
+    @Test
+    fun `new bundled stories replace old bundled ones but not an own workbook`() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val small = xlsx(listOf(listOf("Geschichte", "Buch", "Kapitel"), listOf("A", "Jona", "1")))
+        var current = small
+        val repo = StoryRepository(dir) { current }
+        assertEquals(1, repo.load().size)
+        // App-Update mit neuer Standard-Datei -> wird übernommen.
+        current = bundled
+        assertEquals(81, repo.load().size)
+        // Eigene Datei geladen -> bleibt auch nach einem weiteren Update.
+        repo.importXlsx(small)
+        current = xlsx(listOf(listOf("Geschichte", "Buch", "Kapitel"), listOf("A", "Jona", "1"), listOf("B", "Jona", "2")))
+        assertEquals(1, repo.load().size)
     }
 }

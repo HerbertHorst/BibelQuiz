@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="60" y="80" width="360" height="150" rx="10" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="130" font-family="Arial, sans-serif" font-size="34" font-weight="bold" fill="#4E8A3E" text-anchor="middle">SPENDE</text>
+<text x="240" y="190" font-family="Arial, sans-serif" font-size="40" font-weight="bold" fill="#2B2A33" text-anchor="middle">10.000 €</text>
+<path d="M100 210 q40 -20 80 0" fill="none" stroke="#3E6FB0" stroke-width="3"/>
+<g transform="translate(380 60)"><path d="M0 0 q-20 -30 0 -40 q20 10 0 40" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 0 q20 -30 0 -40" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="240" y="270" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#D9534F" text-anchor="middle">Danke!</text>
+</svg>

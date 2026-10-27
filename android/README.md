@@ -8,7 +8,8 @@ Native Neufassung der Web-App (Ordner `www/`) mit Kotlin und Jetpack Compose.
 - Lernspiele „Bücher sortieren“ (Elberfelder und Luther gelten) und „AT oder NT?“
 - „Rätsel-Geschichten“: Eine kurze, rätselhafte Geschichte wird vorgelesen, man tippt Buch und Kapitel ein.
   Stimmt das Buch, wird es schon grün. Gestufte Tipps (erst AT/NT, dann Namen/Orte, zuletzt das Buch),
-  je Geschichte eine Zeichnung vorher (falsche Fährte) und eine nachher, Auflösung mit Link zu bibleserver.com
+  je Geschichte eine Zeichnung vorher (falsche Fährte) und eine nachher, Auflösung mit Link zu bibleserver.com.
+  Zwei Stufen: „Leicht“ (bekannte Geschichten) und „Schwer“ (unbekanntere Stellen, neutrale Titel, Namen erst im letzten Tipp)
 - Kataloge importieren (Excel `.xlsx` oder JSON), löschen, Standard wiederherstellen
 - Schwierigkeit passt sich pro Frage an (0–10, wie in der Web-App)
 - Hell-/Dunkelmodus
@@ -31,10 +32,11 @@ Die Geschichten liegen als Excel-Datei mit eingebetteten Bildern in
 `app/src/main/assets/stories/raetsel-geschichten.xlsx` (Blatt „Anleitung“ erklärt die Spalten).
 In der App lässt sich die Datei über das Menü der Rätsel-Geschichten speichern, bearbeiten und wieder laden.
 
-Die mitgelieferte Datei wird aus `tools/stories/` gebaut (Texte in `stories.json`, Zeichnungen in `drawings.py`):
+Die mitgelieferte Datei wird aus `tools/stories/` gebaut (Texte in `stories.json` und `stories_schwer.json`,
+Zeichnungen in `drawings.py` und `drawings_schwer.py`; die Spalte „Stufe“ trennt leicht und schwer):
 ```
 cd tools/stories
-python3 drawings.py                   # SVG-Zeichnungen schreiben
+python3 drawings.py && python3 drawings_schwer.py   # SVG-Zeichnungen schreiben
 node render.js drawings build/png 720 # SVG -> PNG (Playwright)
 python3 build_catalog.py              # Excel-Datei bauen (openpyxl, Pillow)
 ```

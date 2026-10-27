@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#22304F"/>
+<circle cx="40" cy="40" r="2.2" fill="#F6E7A6"/><circle cx="120" cy="30" r="2.2" fill="#F6E7A6"/><circle cx="420" cy="50" r="2.2" fill="#F6E7A6"/><circle cx="380" cy="110" r="2.2" fill="#F6E7A6"/>
+<circle cx="420" cy="60" r="22" fill="#F6E7A6"/><circle cx="429.9" cy="54.5" r="18.7" fill="#22304F"/>
+<rect x="0" y="230" width="480" height="70" fill="#3A3550"/>
+<rect x="150" y="200" width="180" height="30" fill="#B07A45" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(240 200)"><path d="M-50 0 L-40 -40 H40 L50 0 Z" fill="#D9534F" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-50 -46 Q0 -70 50 -46 L42 -36 Q0 -54 -42 -36 Z" fill="#D9534F" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="-20" r="14" fill="#FFF7E6" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<path d="M290 180 q20 -10 10 -30 q-10 -20 10 -40" fill="none" stroke="#2B2A33" stroke-width="4"/>
+<text x="360" y="160" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#F7D154" text-anchor="middle">RING!</text>
+<text x="140" y="150" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">03:00</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#D6EBF5"/>
+<rect x="0" y="240" width="480" height="60" fill="#D8C8A8"/>
+<path d="M140 120 L240 30 L340 120 Z" fill="#F7D154" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="105" font-family="Georgia, serif" font-size="56" font-weight="bold" fill="#2B2A33" text-anchor="middle">!</text>
+<g transform="translate(240 210)"><path d="M-60 0 Q-60 -50 0 -54 Q60 -50 60 0 Z" fill="#F0A030" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-76" y="-4" width="152" height="12" rx="6" fill="#F0A030" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="240" y="280" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#2B2A33" text-anchor="middle">Schutzhelm tragen!</text>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="200" width="480" height="100" fill="#C9B08A"/>
+<rect x="190" y="70" width="100" height="70" fill="#B07A45" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(240 120) scale(0.7 0.7)"><path d="M-14 -76 L-44 -96 M14 -76 L44 -96" fill="none" stroke="#2B2A33" stroke-width="9" stroke-linecap="round"/><path d="M-14 -76 L-44 -96 M14 -76 L44 -96" fill="none" stroke="#6F7883" stroke-width="5" stroke-linecap="round"/><path d="M-14 -80 Q0 -86 14 -80 L22 -2 Q0 4 -22 -2 Z" fill="#6F7883" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="-96" r="15" fill="#F2C29B" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-15 -98 Q-14 -114 0 -113 Q14 -114 15 -98 Q8 -106 0 -105 Q-8 -106 -15 -98 Z" fill="#6B4523" stroke="#2B2A33" stroke-width="2.5"/><circle cx="-5" cy="-98" r="1.8" fill="#2B2A33"/><circle cx="5" cy="-98" r="1.8" fill="#2B2A33"/></g>
+<rect x="60" y="200" width="80" height="20" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="240" width="80" height="20" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="200" y="200" width="80" height="20" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="200" y="240" width="80" height="20" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="340" y="200" width="80" height="20" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="340" y="240" width="80" height="20" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="40" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#2B2A33" text-anchor="middle">Hallo? Hört mich jemand?</text>
+</svg>

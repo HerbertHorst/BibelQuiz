@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="230" width="480" height="70" fill="#D8C8A8"/>
+<g transform="translate(200 140)"><circle r="60" fill="#FFFFFF" opacity="0.6" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="42" y1="42" x2="100" y2="100" stroke="#6B4523" stroke-width="16" stroke-linecap="round"/><ellipse cx="0" cy="0" rx="8" ry="10.4" fill="none" stroke="#6F7883" stroke-width="2"/><ellipse cx="0" cy="0" rx="16" ry="20.8" fill="none" stroke="#6F7883" stroke-width="2"/><ellipse cx="0" cy="0" rx="24" ry="31.200000000000003" fill="none" stroke="#6F7883" stroke-width="2"/><ellipse cx="0" cy="0" rx="32" ry="41.6" fill="none" stroke="#6F7883" stroke-width="2"/></g>
+<rect x="330" y="60" width="110" height="140" fill="#FFFFFF" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="385" y="100" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#2B2A33" text-anchor="middle">BEWEIS</text>
+<text x="385" y="130" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#6F7883" text-anchor="middle">Nr. 1</text>
+<text x="385" y="180" font-family="Georgia, serif" font-size="34" font-weight="bold" fill="#D9534F" text-anchor="middle">?</text>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="230" width="480" height="70" fill="#D8C8A8"/>
+<rect x="80" y="150" width="120" height="80" fill="#B07A45" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(250 150) rotate(30)"><path d="M-20 0 Q-34 -30 -16 -60 L16 -60 Q34 -30 20 0 Z" fill="#3E6FB0" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-10 -20 h20" stroke="#FFFFFF" stroke-width="4"/></g>
+<g transform="translate(360 260) scale(1.0 1.0)"><path d="M-14 -76 L-46 -70 M14 -76 L24 -40" fill="none" stroke="#2B2A33" stroke-width="9" stroke-linecap="round"/><path d="M-14 -76 L-46 -70 M14 -76 L24 -40" fill="none" stroke="#F0A030" stroke-width="5" stroke-linecap="round"/><path d="M-14 -80 Q0 -86 14 -80 L22 -2 Q0 4 -22 -2 Z" fill="#F0A030" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="-96" r="15" fill="#F2C29B" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-15 -98 Q-14 -114 0 -113 Q14 -114 15 -98 Q8 -106 0 -105 Q-8 -106 -15 -98 Z" fill="#6B4523" stroke="#2B2A33" stroke-width="2.5"/><circle cx="-5" cy="-98" r="1.8" fill="#2B2A33"/><circle cx="5" cy="-98" r="1.8" fill="#2B2A33"/></g>
+<path d="M236 104 q-10 -10 -4 -20 M268 108 q10 -14 4 -24" fill="none" stroke="#2B2A33" stroke-width="3"/>
+<text x="360" y="70" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#D9534F" text-anchor="middle">Hoppla!</text>
+</svg>

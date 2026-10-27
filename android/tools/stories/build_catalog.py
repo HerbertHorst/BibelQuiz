@@ -1,7 +1,7 @@
 """Baut die Excel-Datei der Rätsel-Geschichten (mit eingebetteten Bildern).
 
 Ablauf:
-  python3 drawings.py                         # SVGs neu schreiben
+  python3 drawings.py && python3 drawings_schwer.py   # SVGs neu schreiben
   node render.js drawings build/png 720       # SVGs -> PNG (Playwright)
   python3 build_catalog.py                    # PNGs verkleinern, Excel bauen
 
@@ -24,6 +24,7 @@ OUT = HERE.parent.parent / "app" / "src" / "main" / "assets" / "stories" / "raet
 
 COLUMNS = [
     ("Nr", 5),
+    ("Stufe", 8),
     ("Rätseltitel", 22),
     ("Geschichte", 60),
     ("Buch", 14),
@@ -45,6 +46,7 @@ HELP = [
     ("Jede Zeile im Blatt „Geschichten“ ist eine Rätsel-Geschichte. Neue Zeilen einfach unten anhängen, Zeilen löschen entfernt Geschichten.", False),
     ("", False),
     ("Spalten", True),
+    ("Stufe – „leicht“ oder „schwer“. In der App wählt man oben, welche Stufe gespielt wird. Leer = leicht.", False),
     ("Rätseltitel – kurzer Titel, der vor dem Raten zu sehen ist (darf ruhig auf eine falsche Fährte führen).", False),
     ("Geschichte – der Text, der vorgelesen wird. Pflichtfeld.", False),
     ("Buch – das gesuchte Bibelbuch, z. B. „1. Mose“, „Richter“, „Apostelgeschichte“. Pflichtfeld.", False),
@@ -75,7 +77,8 @@ def small_png(path: pathlib.Path) -> bytes:
 
 
 def main():
-    stories = json.loads((HERE / "stories.json").read_text(encoding="utf-8"))
+    stories = [dict(s, level="leicht") for s in json.loads((HERE / "stories.json").read_text(encoding="utf-8"))]
+    stories += [dict(s, level="schwer") for s in json.loads((HERE / "stories_schwer.json").read_text(encoding="utf-8"))]
     wb = Workbook()
     ws = wb.active
     ws.title = "Geschichten"
@@ -86,7 +89,7 @@ def main():
         cell.fill = header_fill
         cell.alignment = Alignment(vertical="center", wrap_text=True)
         ws.column_dimensions[get_column_letter(col)].width = width
-    ws.freeze_panes = "C2"
+    ws.freeze_panes = "D2"
     # Kapitel-Spalte als Text, damit Excel aus "1-2" kein Datum macht (auch in neuen Zeilen).
     ws.column_dimensions[get_column_letter([n for n, _ in COLUMNS].index("Kapitel") + 1)].number_format = "@"
 
@@ -95,6 +98,7 @@ def main():
     for r, s in enumerate(stories, start=2):
         values = {
             "Nr": r - 1,
+            "Stufe": s["level"],
             "Rätseltitel": s["teaser"],
             "Geschichte": s["story"],
             "Buch": s["book"],

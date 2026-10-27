@@ -38,6 +38,8 @@ data class StoriesUiState(
     val gaveUp: Boolean = false,
     val solvedIds: Set<String> = emptySet(),
     val autoRead: Boolean = true,
+    /** Gewählte Stufe; zählt nur, wenn der Katalog beide Stufen enthält. */
+    val hard: Boolean = false,
     /** Kurze Rückmeldung für die Snackbar (Import usw.). */
     val message: String? = null,
 ) {
@@ -47,7 +49,11 @@ data class StoriesUiState(
     /** Geschichte aufgelöst (erraten oder aufgegeben). */
     val finished: Boolean get() = solved || gaveUp
     val lastGuess: Guess? get() = guesses.lastOrNull()
-    val solvedCount: Int get() = stories.count { it.id in solvedIds }
+    /** Katalog enthält leichte und schwere Geschichten -> Umschalter zeigen. */
+    val hasLevels: Boolean get() = stories.any { it.hard } && stories.any { !it.hard }
+    /** Geschichten der gewählten Stufe. */
+    val playable: List<Story> get() = if (hasLevels) stories.filter { it.hard == hard } else stories
+    val solvedCount: Int get() = playable.count { it.id in solvedIds }
     val allSolved: Boolean get() = !loading && stories.isNotEmpty() && current == null
 }
 
@@ -57,7 +63,7 @@ class StoriesViewModel(
     private val random: Random = Random.Default,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(StoriesUiState(autoRead = store.storyAutoRead, solvedIds = store.solvedStories))
+    private val _state = MutableStateFlow(StoriesUiState(autoRead = store.storyAutoRead, hard = store.storyHard, solvedIds = store.solvedStories))
     val state: StateFlow<StoriesUiState> = _state.asStateFlow()
 
     private var order: List<String> = emptyList()
@@ -75,7 +81,8 @@ class StoriesViewModel(
         val session = store.storySession ?: StorySession()
         val ids = stories.map { it.id }
         order = session.order.filter { it in ids } + ids.filter { it !in session.order }.shuffled(random)
-        val current = stories.firstOrNull { it.id == session.currentId }
+        _state.update { it.copy(stories = stories) }
+        val current = _state.value.playable.firstOrNull { it.id == session.currentId }
         if (current == null) {
             _state.update { it.copy(loading = false, stories = stories) }
             moveTo(nextId(after = null))
@@ -95,11 +102,12 @@ class StoriesViewModel(
         }
     }
 
-    /** Nächste noch nicht gelöste Geschichte in der festen Zufallsreihenfolge. */
+    /** Nächste noch nicht gelöste Geschichte der gewählten Stufe in der festen Zufallsreihenfolge. */
     private fun nextId(after: String?): String? {
         val solved = _state.value.solvedIds
+        val playable = _state.value.playable.map { it.id }.toSet()
         val start = order.indexOf(after) + 1
-        return (order.drop(start) + order.take(start)).firstOrNull { it !in solved && it != after }
+        return (order.drop(start) + order.take(start)).firstOrNull { it in playable && it !in solved && it != after }
     }
 
     private fun moveTo(id: String?) {
@@ -158,11 +166,29 @@ class StoriesViewModel(
 
     fun next() = moveTo(nextId(after = _state.value.current?.id))
 
-    /** Alle Geschichten wieder als ungelöst markieren und neu mischen. */
-    fun startOver() {
+    /** Zwischen leicht und schwer wechseln; die angefangene Geschichte kommt später wieder. */
+    fun setHard(hard: Boolean) {
+        if (_state.value.hard == hard) return
+        store.storyHard = hard
+        _state.update { it.copy(hard = hard) }
+        moveTo(nextId(after = null))
+    }
+
+    /** Alle Stufen zurücksetzen (Fortschritt in den Einstellungen gelöscht). */
+    fun resetProgress() {
         store.solvedStories = emptySet()
         order = order.shuffled(random)
         _state.update { it.copy(solvedIds = emptySet()) }
+        moveTo(nextId(after = null))
+    }
+
+    /** Geschichten der gewählten Stufe wieder als ungelöst markieren und neu mischen. */
+    fun startOver() {
+        val playable = _state.value.playable.map { it.id }.toSet()
+        val solvedIds = _state.value.solvedIds - playable
+        store.solvedStories = solvedIds
+        order = order.shuffled(random)
+        _state.update { it.copy(solvedIds = solvedIds) }
         moveTo(nextId(after = null))
     }
 

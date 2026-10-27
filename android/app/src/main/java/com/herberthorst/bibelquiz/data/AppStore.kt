@@ -93,6 +93,11 @@ class AppStore(private val prefs: SharedPreferences) {
         set(value) = write(KEY_STORIES_SOLVED, stringListSerializer, value.toList())
 
     /** Rätsel-Geschichten automatisch vorlesen. */
+    /** Rätsel-Geschichten: Stufe „schwer“ gewählt. */
+    var storyHard: Boolean
+        get() = prefs.getBoolean(KEY_STORY_HARD, false)
+        set(value) = prefs.edit { putBoolean(KEY_STORY_HARD, value) }
+
     var storyAutoRead: Boolean
         get() = prefs.getBoolean(KEY_STORY_AUTO_READ, true)
         set(value) = prefs.edit { putBoolean(KEY_STORY_AUTO_READ, value) }
@@ -141,6 +146,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_STORY_SESSION = "story_session"
         const val KEY_STORIES_SOLVED = "stories_solved"
         const val KEY_STORY_AUTO_READ = "story_auto_read"
+        const val KEY_STORY_HARD = "story_hard"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
         val stringListSerializer = ListSerializer(String.serializer())
     }

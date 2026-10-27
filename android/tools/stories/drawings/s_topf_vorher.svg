@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="210" width="480" height="90" fill="#E0E0E8"/>
+<rect x="40" y="40" width="160" height="100" rx="8" fill="#6F7883" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="52" y="52" width="136" height="76" fill="#9BD0E8"/>
+<text x="120" y="100" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="middle">TV</text>
+<g transform="translate(320 230) scale(1.0 1.0)"><path d="M-14 -76 L-30 -58 M14 -76 L30 -58" fill="none" stroke="#2B2A33" stroke-width="9" stroke-linecap="round"/><path d="M-14 -76 L-30 -58 M14 -76 L30 -58" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/><path d="M-14 -80 Q0 -86 14 -80 L22 -2 Q0 4 -22 -2 Z" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="-96" r="15" fill="#F2C29B" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-15 -98 Q-14 -114 0 -113 Q14 -114 15 -98 Q8 -106 0 -105 Q-8 -106 -15 -98 Z" fill="#6B4523" stroke="#2B2A33" stroke-width="2.5"/><circle cx="-5" cy="-98" r="1.8" fill="#2B2A33"/><circle cx="5" cy="-98" r="1.8" fill="#2B2A33"/></g>
+<path d="M296 112 Q296 92 320 94 Q344 92 344 112 Z" fill="#FFFFFF" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="250" y="190" width="140" height="20" fill="#A7AFB9" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="320" y="50" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#2B2A33" text-anchor="middle">Heute: Wildkräuter</text>
+</svg>

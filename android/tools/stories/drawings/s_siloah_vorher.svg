@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#F4ECEC"/>
+<rect x="0" y="230" width="480" height="70" fill="#E8D8D8"/>
+<g transform="translate(240 150)"><circle r="80" fill="#F2C29B" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-60 -10 Q0 60 60 -10 Q40 70 -40 60 Z" fill="#7A9A60" opacity="0.8"/><circle cx="-30" cy="-20" r="18" fill="#9AC870" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="30" cy="-20" r="18" fill="#9AC870" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-10 40 q10 8 20 0" fill="none" stroke="#2B2A33" stroke-width="3"/><path d="M-80 -30 Q0 -120 80 -30 Q60 -70 0 -76 Q-60 -70 -80 -30 Z" fill="#FFFFFF" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="240" y="40" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#2B2A33" text-anchor="middle">Wellness-Tag</text>
+</svg>

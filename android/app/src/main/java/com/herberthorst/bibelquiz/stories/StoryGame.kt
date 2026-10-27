@@ -25,6 +25,8 @@ data class Story(
     /** Titel nach dem Auflösen. */
     val title: String,
     val summary: String,
+    /** Stufe „schwer“ aus der Tabelle (sonst leicht). */
+    val hard: Boolean = false,
 ) {
     val refs: List<BookRef> get() = listOf(answer) + alsoCorrect
 }

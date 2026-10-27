@@ -14,6 +14,7 @@ enum class StoryColumns(vararg val names: String) {
     IMAGE_AFTER("bildnachher", "bild2"),
     TITLE("auflösung", "lösung"),
     SUMMARY("zusammenfassung"),
+    LEVEL("stufe", "schwierigkeit", "level"),
     TIP("tipp");
 
     companion object {
@@ -40,6 +41,9 @@ data class StoryImportResult(
 )
 
 object StoryImport {
+
+    /** "schwer", "Schwer", "hard", "2" -> schwer; alles andere (auch leer) -> leicht. */
+    fun isHard(level: String): Boolean = level.trim().lowercase().let { it.startsWith("schw") || it == "hard" || it == "2" }
 
     fun parse(bytes: ByteArray): StoryImportResult = fromRows(StoryWorkbook.read(bytes))
 
@@ -109,6 +113,7 @@ object StoryImport {
                 imageAfter = saveImage(StoryColumns.IMAGE_AFTER, "nachher"),
                 title = title,
                 summary = value(StoryColumns.SUMMARY),
+                hard = isHard(value(StoryColumns.LEVEL)),
             )
         }
         return StoryImportResult(stories, images, problems)

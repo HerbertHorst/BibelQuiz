@@ -161,7 +161,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                             quizViewModel.startRound()
                             insertSortViewModel.reset()
                             testamentViewModel.reset()
-                            storiesViewModel.startOver()
+                            storiesViewModel.resetProgress()
                         },
                         onOpenEdits = { open(Screen.EDITS) },
                         onBack = ::back,

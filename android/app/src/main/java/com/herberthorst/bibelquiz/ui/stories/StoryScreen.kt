@@ -68,6 +68,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -78,6 +79,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -174,7 +178,7 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
         topBar = {
             AppTopBar(
                 title = "Rätsel-Geschichten",
-                subtitle = if (showScores && state.stories.isNotEmpty()) "${state.solvedCount} von ${state.stories.size} gelöst" else "Finde Buch und Kapitel",
+                subtitle = if (showScores && state.stories.isNotEmpty()) "${state.solvedCount} von ${state.playable.size} gelöst" else "Finde Buch und Kapitel",
                 onBack = {
                     speaker.stop()
                     onMenu()
@@ -211,29 +215,54 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when {
-                state.loading -> Unit
-                state.stories.isEmpty() -> CenteredMessage(
-                    "Keine Geschichten",
-                    "Lade eine Excel-Datei über das Menü oben rechts.",
-                    "Standard wiederherstellen",
-                    viewModel::restoreBundled,
-                )
-                story == null -> CenteredMessage(
-                    "Alle Geschichten gelöst!",
-                    "Super! Du hast alle ${state.stories.size} Geschichten erraten. Eigene Geschichten kannst du über eine Excel-Datei hinzufügen (Menü oben rechts).",
-                    "Nochmal von vorn",
-                    viewModel::startOver,
-                )
-                else -> AnimatedContent(
-                    targetState = story.id,
-                    transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
-                    label = "story",
-                ) {
-                    StoryContent(state, viewModel, speaker, questionSize)
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (state.hasLevels) {
+                LevelSwitch(hard = state.hard) {
+                    speaker.stop()
+                    viewModel.setHard(it)
                 }
             }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    state.loading -> Unit
+                    state.stories.isEmpty() -> CenteredMessage(
+                        "Keine Geschichten",
+                        "Lade eine Excel-Datei über das Menü oben rechts.",
+                        "Standard wiederherstellen",
+                        viewModel::restoreBundled,
+                    )
+                    story == null -> CenteredMessage(
+                        "Alle Geschichten gelöst!",
+                        "Super! Du hast alle ${state.playable.size} ${if (!state.hasLevels) "" else if (state.hard) "schweren " else "leichten "}Geschichten erraten. " +
+                            (if (state.hasLevels && !state.hard) "Probier doch mal die schweren! " else "") +
+                            "Eigene Geschichten kannst du über eine Excel-Datei hinzufügen (Menü oben rechts).",
+                        "Nochmal von vorn",
+                        viewModel::startOver,
+                    )
+                    else -> AnimatedContent(
+                        targetState = story.id,
+                        transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
+                        label = "story",
+                    ) {
+                        StoryContent(state, viewModel, speaker, questionSize)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LevelSwitch(hard: Boolean, onChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+        listOf(false to "Leicht", true to "Schwer").forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = hard == value,
+                onClick = { onChange(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                modifier = Modifier.testTag(if (value) "levelHard" else "levelEasy"),
+            ) { Text(label) }
         }
     }
 }

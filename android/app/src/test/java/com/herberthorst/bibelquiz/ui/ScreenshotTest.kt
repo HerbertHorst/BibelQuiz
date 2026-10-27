@@ -439,6 +439,14 @@ class ScreenshotTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
         check(storiesVm(scenario).state.value.gaveUp)
         shot("38_raetsel_aufgeloest_hell")
+
+        // Stufe „schwer“: nur noch schwere Geschichten.
+        check(!storiesVm(scenario).state.value.current!!.hard)
+        compose.onNodeWithTag("levelHard").performClick()
+        compose.waitForIdle()
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 5_000)
+        check(storiesVm(scenario).state.value.current!!.hard)
+        shot("39_raetsel_schwer_hell")
     }
 
     @Test
