@@ -42,9 +42,6 @@ data class StoryImportResult(
 
 object StoryImport {
 
-    /** "schwer", "Schwer", "hard", "2" -> schwer; alles andere (auch leer) -> leicht. */
-    fun isHard(level: String): Boolean = level.trim().lowercase().let { it.startsWith("schw") || it == "hard" || it == "2" }
-
     fun parse(bytes: ByteArray): StoryImportResult = fromRows(StoryWorkbook.read(bytes))
 
     fun fromRows(rows: List<StoryWorkbook.Row>): StoryImportResult {
@@ -113,7 +110,7 @@ object StoryImport {
                 imageAfter = saveImage(StoryColumns.IMAGE_AFTER, "nachher"),
                 title = title,
                 summary = value(StoryColumns.SUMMARY),
-                hard = isHard(value(StoryColumns.LEVEL)),
+                level = StoryLevel.parse(value(StoryColumns.LEVEL)),
             )
         }
         return StoryImportResult(stories, images, problems)

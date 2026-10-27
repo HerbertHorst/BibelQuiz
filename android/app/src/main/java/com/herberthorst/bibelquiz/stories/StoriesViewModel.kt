@@ -38,8 +38,8 @@ data class StoriesUiState(
     val gaveUp: Boolean = false,
     val solvedIds: Set<String> = emptySet(),
     val autoRead: Boolean = true,
-    /** Gewählte Stufe; zählt nur, wenn der Katalog beide Stufen enthält. */
-    val hard: Boolean = false,
+    /** Gewählte Stufe; zählt nur, wenn der Katalog mehrere Stufen enthält. */
+    val level: StoryLevel = StoryLevel.LEICHT,
     /** Kurze Rückmeldung für die Snackbar (Import usw.). */
     val message: String? = null,
 ) {
@@ -49,10 +49,14 @@ data class StoriesUiState(
     /** Geschichte aufgelöst (erraten oder aufgegeben). */
     val finished: Boolean get() = solved || gaveUp
     val lastGuess: Guess? get() = guesses.lastOrNull()
-    /** Katalog enthält leichte und schwere Geschichten -> Umschalter zeigen. */
-    val hasLevels: Boolean get() = stories.any { it.hard } && stories.any { !it.hard }
+    /** Stufen, die im Katalog vorkommen. */
+    val levels: List<StoryLevel> get() = StoryLevel.entries.filter { l -> stories.any { it.level == l } }
+    /** Mehr als eine Stufe -> Umschalter zeigen. */
+    val hasLevels: Boolean get() = levels.size > 1
+    /** Gewählte Stufe, falls es sie im Katalog gibt, sonst die erste vorhandene. */
+    val activeLevel: StoryLevel get() = if (level in levels) level else levels.firstOrNull() ?: level
     /** Geschichten der gewählten Stufe. */
-    val playable: List<Story> get() = if (hasLevels) stories.filter { it.hard == hard } else stories
+    val playable: List<Story> get() = if (hasLevels) stories.filter { it.level == activeLevel } else stories
     val solvedCount: Int get() = playable.count { it.id in solvedIds }
     val allSolved: Boolean get() = !loading && stories.isNotEmpty() && current == null
 }
@@ -63,7 +67,7 @@ class StoriesViewModel(
     private val random: Random = Random.Default,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(StoriesUiState(autoRead = store.storyAutoRead, hard = store.storyHard, solvedIds = store.solvedStories))
+    private val _state = MutableStateFlow(StoriesUiState(autoRead = store.storyAutoRead, level = store.storyLevel, solvedIds = store.solvedStories))
     val state: StateFlow<StoriesUiState> = _state.asStateFlow()
 
     private var order: List<String> = emptyList()
@@ -166,11 +170,11 @@ class StoriesViewModel(
 
     fun next() = moveTo(nextId(after = _state.value.current?.id))
 
-    /** Zwischen leicht und schwer wechseln; die angefangene Geschichte kommt später wieder. */
-    fun setHard(hard: Boolean) {
-        if (_state.value.hard == hard) return
-        store.storyHard = hard
-        _state.update { it.copy(hard = hard) }
+    /** Stufe wechseln; die angefangene Geschichte kommt später wieder. */
+    fun setLevel(level: StoryLevel) {
+        if (_state.value.activeLevel == level) return
+        store.storyLevel = level
+        _state.update { it.copy(level = level) }
         moveTo(nextId(after = null))
     }
 

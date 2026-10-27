@@ -46,7 +46,7 @@ HELP = [
     ("Jede Zeile im Blatt „Geschichten“ ist eine Rätsel-Geschichte. Neue Zeilen einfach unten anhängen, Zeilen löschen entfernt Geschichten.", False),
     ("", False),
     ("Spalten", True),
-    ("Stufe – „leicht“ oder „schwer“. In der App wählt man oben, welche Stufe gespielt wird. Leer = leicht.", False),
+    ("Stufe – „leicht“, „mittel“ oder „schwer“. In der App wählt man oben, welche Stufe gespielt wird. Leer = leicht.", False),
     ("Rätseltitel – kurzer Titel, der vor dem Raten zu sehen ist (darf ruhig auf eine falsche Fährte führen).", False),
     ("Geschichte – der Text, der vorgelesen wird. Pflichtfeld.", False),
     ("Buch – das gesuchte Bibelbuch, z. B. „1. Mose“, „Richter“, „Apostelgeschichte“. Pflichtfeld.", False),
@@ -78,6 +78,8 @@ def small_png(path: pathlib.Path) -> bytes:
 
 def main():
     stories = [dict(s, level="leicht") for s in json.loads((HERE / "stories.json").read_text(encoding="utf-8"))]
+    # Mittel und schwer sind dieselben Geschichten (gleiche Bilder), schwer nur viel knapper erzählt.
+    stories += [dict(s, level="mittel") for s in json.loads((HERE / "stories_mittel.json").read_text(encoding="utf-8"))]
     stories += [dict(s, level="schwer") for s in json.loads((HERE / "stories_schwer.json").read_text(encoding="utf-8"))]
     wb = Workbook()
     ws = wb.active

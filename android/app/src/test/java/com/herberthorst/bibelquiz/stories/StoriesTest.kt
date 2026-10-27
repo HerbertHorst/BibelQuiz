@@ -85,9 +85,9 @@ class StoriesTest {
     fun `bundled workbook has all stories with two pictures each`() {
         val result = StoryImport.parse(bundled)
         assertEquals(emptyList<String>(), result.problems)
-        assertEquals(81, result.stories.size)
-        assertEquals(162, result.images.size)
-        assertEquals(39, result.stories.count { it.hard })
+        assertEquals(120, result.stories.size)
+        assertEquals(240, result.images.size)
+        assertEquals(listOf(42, 39, 39), StoryLevel.entries.map { l -> result.stories.count { it.level == l } })
         assertEquals(result.stories.size, result.stories.map { it.id }.toSet().size)
         for (story in result.stories) {
             assertNotNull(story.id, story.imageBefore)
@@ -224,23 +224,24 @@ class StoriesTest {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val repo = StoryRepository(dir) { bundled }
         val stories = repo.load()
-        assertEquals(81, stories.size)
+        assertEquals(120, stories.size)
         assertNotNull(repo.imageFile(stories.first().imageBefore))
         assertTrue(repo.exportXlsx().contentEquals(bundled))
     }
 
     @Test
     fun `level column marks hard stories`() {
-        assertTrue(StoryImport.isHard("schwer"))
-        assertTrue(StoryImport.isHard(" Schwer "))
-        assertTrue(!StoryImport.isHard("leicht"))
-        assertTrue(!StoryImport.isHard(""))
+        assertEquals(StoryLevel.SCHWER, StoryLevel.parse(" Schwer "))
+        assertEquals(StoryLevel.MITTEL, StoryLevel.parse("mittel"))
+        assertEquals(StoryLevel.LEICHT, StoryLevel.parse("leicht"))
+        assertEquals(StoryLevel.LEICHT, StoryLevel.parse(""))
         val bytes = xlsx(listOf(
             listOf("Stufe", "Geschichte", "Buch", "Kapitel"),
             listOf("schwer", "A", "Jona", "1"),
-            listOf("", "B", "Jona", "2"),
+            listOf("Mittel", "B", "Jona", "2"),
+            listOf("", "C", "Jona", "2"),
         ))
-        assertEquals(listOf(true, false), StoryImport.parse(bytes).stories.map { it.hard })
+        assertEquals(listOf(StoryLevel.SCHWER, StoryLevel.MITTEL, StoryLevel.LEICHT), StoryImport.parse(bytes).stories.map { it.level })
     }
 
     @Test
@@ -252,7 +253,7 @@ class StoriesTest {
         assertEquals(1, repo.load().size)
         // App-Update mit neuer Standard-Datei -> wird übernommen.
         current = bundled
-        assertEquals(81, repo.load().size)
+        assertEquals(120, repo.load().size)
         // Eigene Datei geladen -> bleibt auch nach einem weiteren Update.
         repo.importXlsx(small)
         current = xlsx(listOf(listOf("Geschichte", "Buch", "Kapitel"), listOf("A", "Jona", "1"), listOf("B", "Jona", "2")))

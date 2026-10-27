@@ -25,10 +25,26 @@ data class Story(
     /** Titel nach dem Auflösen. */
     val title: String,
     val summary: String,
-    /** Stufe „schwer“ aus der Tabelle (sonst leicht). */
-    val hard: Boolean = false,
+    /** Stufe aus der Tabelle (leer = leicht). */
+    val level: StoryLevel = StoryLevel.LEICHT,
 ) {
     val refs: List<BookRef> get() = listOf(answer) + alsoCorrect
+}
+
+@Serializable
+enum class StoryLevel(val label: String) {
+    LEICHT("Leicht"), MITTEL("Mittel"), SCHWER("Schwer");
+
+    companion object {
+        /** "schwer"/"hard" -> SCHWER, "mittel"/"medium" -> MITTEL, alles andere (auch leer) -> LEICHT. */
+        fun parse(text: String): StoryLevel = text.trim().lowercase().let {
+            when {
+                it.startsWith("schw") || it == "hard" -> SCHWER
+                it.startsWith("mitt") || it == "medium" -> MITTEL
+                else -> LEICHT
+            }
+        }
+    }
 }
 
 enum class GuessPart { CORRECT, WRONG, MISSING }

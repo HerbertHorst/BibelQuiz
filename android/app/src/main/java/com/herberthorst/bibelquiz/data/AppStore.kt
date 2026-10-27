@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.herberthorst.bibelquiz.quiz.QuizFilter
 import com.herberthorst.bibelquiz.quiz.QuizSession
+import com.herberthorst.bibelquiz.stories.StoryLevel
 import com.herberthorst.bibelquiz.stories.StorySession
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -93,10 +94,11 @@ class AppStore(private val prefs: SharedPreferences) {
         set(value) = write(KEY_STORIES_SOLVED, stringListSerializer, value.toList())
 
     /** Rätsel-Geschichten automatisch vorlesen. */
-    /** Rätsel-Geschichten: Stufe „schwer“ gewählt. */
-    var storyHard: Boolean
-        get() = prefs.getBoolean(KEY_STORY_HARD, false)
-        set(value) = prefs.edit { putBoolean(KEY_STORY_HARD, value) }
+    /** Rätsel-Geschichten: gewählte Stufe. In 11.2 hieß „mittel“ noch „schwer“ (Schalter story_hard). */
+    var storyLevel: StoryLevel
+        get() = prefs.getString(KEY_STORY_LEVEL, null)?.let { name -> StoryLevel.entries.firstOrNull { it.name == name } }
+            ?: if (prefs.getBoolean(KEY_STORY_HARD, false)) StoryLevel.MITTEL else StoryLevel.LEICHT
+        set(value) = prefs.edit { putString(KEY_STORY_LEVEL, value.name); remove(KEY_STORY_HARD) }
 
     var storyAutoRead: Boolean
         get() = prefs.getBoolean(KEY_STORY_AUTO_READ, true)
@@ -147,6 +149,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_STORIES_SOLVED = "stories_solved"
         const val KEY_STORY_AUTO_READ = "story_auto_read"
         const val KEY_STORY_HARD = "story_hard"
+        const val KEY_STORY_LEVEL = "story_level"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
         val stringListSerializer = ListSerializer(String.serializer())
     }

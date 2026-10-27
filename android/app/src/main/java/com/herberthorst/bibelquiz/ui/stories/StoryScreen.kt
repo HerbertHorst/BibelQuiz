@@ -120,6 +120,7 @@ import com.herberthorst.bibelquiz.stories.GuessPart
 import com.herberthorst.bibelquiz.stories.StoriesUiState
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.Story
+import com.herberthorst.bibelquiz.stories.StoryLevel
 import com.herberthorst.bibelquiz.stories.StorySpeaker
 import com.herberthorst.bibelquiz.stories.rememberStorySpeaker
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
@@ -217,9 +218,9 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.hasLevels) {
-                LevelSwitch(hard = state.hard) {
+                LevelSwitch(levels = state.levels, selected = state.activeLevel) {
                     speaker.stop()
-                    viewModel.setHard(it)
+                    viewModel.setLevel(it)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -233,8 +234,8 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
                     )
                     story == null -> CenteredMessage(
                         "Alle Geschichten gelöst!",
-                        "Super! Du hast alle ${state.playable.size} ${if (!state.hasLevels) "" else if (state.hard) "schweren " else "leichten "}Geschichten erraten. " +
-                            (if (state.hasLevels && !state.hard) "Probier doch mal die schweren! " else "") +
+                        "Super! Du hast alle ${state.playable.size} ${if (state.hasLevels) "Geschichten der Stufe „${state.activeLevel.label}“" else "Geschichten"} erraten. " +
+                            (state.levels.firstOrNull { it > state.activeLevel }?.takeIf { state.hasLevels }?.let { "Probier doch mal „${it.label}“! " } ?: "") +
                             "Eigene Geschichten kannst du über eine Excel-Datei hinzufügen (Menü oben rechts).",
                         "Nochmal von vorn",
                         viewModel::startOver,
@@ -254,15 +255,15 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LevelSwitch(hard: Boolean, onChange: (Boolean) -> Unit) {
+private fun LevelSwitch(levels: List<StoryLevel>, selected: StoryLevel, onChange: (StoryLevel) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-        listOf(false to "Leicht", true to "Schwer").forEachIndexed { index, (value, label) ->
+        levels.forEachIndexed { index, level ->
             SegmentedButton(
-                selected = hard == value,
-                onClick = { onChange(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
-                modifier = Modifier.testTag(if (value) "levelHard" else "levelEasy"),
-            ) { Text(label) }
+                selected = selected == level,
+                onClick = { onChange(level) },
+                shape = SegmentedButtonDefaults.itemShape(index, levels.size),
+                modifier = Modifier.testTag("level${level.label}"),
+            ) { Text(level.label) }
         }
     }
 }

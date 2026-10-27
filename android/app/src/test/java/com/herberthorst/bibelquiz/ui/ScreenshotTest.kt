@@ -35,6 +35,7 @@ import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
 import org.junit.Assert.assertEquals
 import com.herberthorst.bibelquiz.stories.GuessPart
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
+import com.herberthorst.bibelquiz.stories.StoryLevel
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
@@ -441,11 +442,11 @@ class ScreenshotTest {
         shot("38_raetsel_aufgeloest_hell")
 
         // Stufe „schwer“: nur noch schwere Geschichten.
-        check(!storiesVm(scenario).state.value.current!!.hard)
-        compose.onNodeWithTag("levelHard").performClick()
+        check(storiesVm(scenario).state.value.current!!.level == StoryLevel.LEICHT)
+        compose.onNodeWithTag("levelSchwer").performClick()
         compose.waitForIdle()
         compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 5_000)
-        check(storiesVm(scenario).state.value.current!!.hard)
+        check(storiesVm(scenario).state.value.current!!.level == StoryLevel.SCHWER)
         shot("39_raetsel_schwer_hell")
     }
 
