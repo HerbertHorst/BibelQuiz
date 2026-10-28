@@ -93,16 +93,16 @@ class AppStore(private val prefs: SharedPreferences) {
         get() = read(KEY_STORIES_SOLVED, stringListSerializer)?.toSet() ?: emptySet()
         set(value) = write(KEY_STORIES_SOLVED, stringListSerializer, value.toList())
 
-    /** Rätsel-Geschichten automatisch vorlesen. */
+    /** Ids der Rätsel-Geschichten, die aufgelöst statt erraten wurden (gelbe Kacheln). */
+    var gaveUpStories: Set<String>
+        get() = read(KEY_STORIES_GAVE_UP, stringListSerializer)?.toSet() ?: emptySet()
+        set(value) = write(KEY_STORIES_GAVE_UP, stringListSerializer, value.toList())
+
     /** Rätsel-Geschichten: gewählte Stufe. In 11.2 hieß „mittel“ noch „schwer“ (Schalter story_hard). */
     var storyLevel: StoryLevel
         get() = prefs.getString(KEY_STORY_LEVEL, null)?.let { name -> StoryLevel.entries.firstOrNull { it.name == name } }
             ?: if (prefs.getBoolean(KEY_STORY_HARD, false)) StoryLevel.MITTEL else StoryLevel.LEICHT
         set(value) = prefs.edit { putString(KEY_STORY_LEVEL, value.name); remove(KEY_STORY_HARD) }
-
-    var storyAutoRead: Boolean
-        get() = prefs.getBoolean(KEY_STORY_AUTO_READ, true)
-        set(value) = prefs.edit { putBoolean(KEY_STORY_AUTO_READ, value) }
 
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
@@ -124,6 +124,7 @@ class AppStore(private val prefs: SharedPreferences) {
         remove(KEY_INSERT_BEST)
         remove(KEY_STORY_SESSION)
         remove(KEY_STORIES_SOLVED)
+        remove(KEY_STORIES_GAVE_UP)
     }
 
     private fun <T> read(key: String, serializer: KSerializer<T>): T? =
@@ -147,7 +148,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_ADVANCE_DELAY = "advance_delay"
         const val KEY_STORY_SESSION = "story_session"
         const val KEY_STORIES_SOLVED = "stories_solved"
-        const val KEY_STORY_AUTO_READ = "story_auto_read"
+        const val KEY_STORIES_GAVE_UP = "stories_gave_up"
         const val KEY_STORY_HARD = "story_hard"
         const val KEY_STORY_LEVEL = "story_level"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())

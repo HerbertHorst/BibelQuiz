@@ -226,7 +226,42 @@ class StoriesTest {
         val stories = repo.load()
         assertEquals(120, stories.size)
         assertNotNull(repo.imageFile(stories.first().imageBefore))
-        assertTrue(repo.exportXlsx().contentEquals(bundled))
+        // Export schreibt eine neue Datei, die wieder dieselben Geschichten und Bilder ergibt.
+        val again = StoryImport.parse(repo.exportXlsx())
+        assertEquals(emptyList<String>(), again.problems)
+        assertEquals(stories.map { it.copy(imageBefore = null, imageAfter = null) }, again.stories.map { it.copy(imageBefore = null, imageAfter = null) })
+        for ((story, copy) in stories.zip(again.stories)) {
+            assertTrue(story.id, repo.imageFile(story.imageBefore)!!.readBytes().contentEquals(again.images.getValue(copy.imageBefore!!).bytes))
+            assertTrue(story.id, repo.imageFile(story.imageAfter)!!.readBytes().contentEquals(again.images.getValue(copy.imageAfter!!).bytes))
+        }
+    }
+
+    @Test
+    fun `edited stories are saved, keep their images and survive an app update`() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        var current = bundled
+        val repo = StoryRepository(dir) { current }
+        val stories = repo.load()
+        val changed = stories.first().copy(teaser = "Geändert", imageAfter = "neu.png")
+        repo.saveStories(listOf(changed) + stories.drop(2), mapOf("neu.png" to StoryWorkbook.Image(byteArrayOf(1, 2, 3), "png")))
+        assertNull(repo.imageFile(stories[1].imageBefore))
+        assertTrue(repo.imageFile("neu.png")!!.readBytes().contentEquals(byteArrayOf(1, 2, 3)))
+        current = xlsx(listOf(listOf("Geschichte", "Buch", "Kapitel"), listOf("A", "Jona", "1")))
+        val loaded = repo.load()
+        assertEquals(119, loaded.size)
+        assertEquals("Geändert", loaded.first().teaser)
+    }
+
+    @Test
+    fun `book suggestions work without number and with any umlaut spelling`() {
+        for (input in listOf("Könige", "Koenige", "Konige", "kön", "Könige 3")) {
+            assertEquals(input, listOf("1. Könige", "2. Könige"), BookNames.suggestions(input))
+        }
+        assertEquals("Apostelgeschichte", BookNames.suggestions("Apg").first())
+        assertTrue(BookNames.suggestions("Joh").containsAll(listOf("Johannes", "1. Johannes")))
+        assertEquals(listOf("Matthäus"), BookNames.suggestions("matth"))
+        assertEquals("2. Könige 3", BookNames.complete("Konige 3", "2. Könige"))
+        assertEquals("Jona ", BookNames.complete("Jo", "Jona"))
     }
 
     @Test

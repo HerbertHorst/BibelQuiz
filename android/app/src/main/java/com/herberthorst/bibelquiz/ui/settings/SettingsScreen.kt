@@ -91,6 +91,8 @@ fun SettingsScreen(
     onProgressReset: () -> Unit,
     onOpenEdits: () -> Unit,
     onBack: () -> Unit,
+    /** Karte „Rätsel-Geschichten“ (Excel laden/speichern, Editor). */
+    storiesSection: (@Composable (SnackbarHostState) -> Unit)? = null,
 ) {
     val catalogs by viewModel.catalogs.collectAsStateWithLifecycle()
     val editCount by viewModel.editCount.collectAsStateWithLifecycle()
@@ -235,6 +237,12 @@ fun SettingsScreen(
                     Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Hilfe: So muss die Excel-Tabelle aussehen")
+                }
+            }
+
+            if (storiesSection != null) {
+                SettingsCard("Rätsel-Geschichten", "Als Excel-Tabelle laden und speichern oder direkt in der App bearbeiten.") {
+                    storiesSection(snackbar)
                 }
             }
 

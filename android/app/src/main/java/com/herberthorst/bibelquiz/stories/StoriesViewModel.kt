@@ -3,12 +3,15 @@ package com.herberthorst.bibelquiz.stories
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.herberthorst.bibelquiz.data.AppStore
+import com.herberthorst.bibelquiz.data.CatalogImport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
@@ -25,9 +28,14 @@ data class StorySession(
     val gaveUp: Boolean = false,
 )
 
+/** Farbe einer Kachel in der Übersicht. */
+enum class StoryStatus { OPEN, SOLVED, GAVE_UP }
+
 data class StoriesUiState(
     val loading: Boolean = true,
     val stories: List<Story> = emptyList(),
+    /** Kachel-Übersicht statt einzelner Geschichte. */
+    val overview: Boolean = true,
     val current: Story? = null,
     val tipsShown: Int = 0,
     /** Buch schon richtig geraten (bleibt grün, auch wenn das Kapitel noch fehlt). */
@@ -37,7 +45,8 @@ data class StoriesUiState(
     val solved: Boolean = false,
     val gaveUp: Boolean = false,
     val solvedIds: Set<String> = emptySet(),
-    val autoRead: Boolean = true,
+    /** Aufgelöst, ohne zu erraten (gelb), solange nicht später doch gelöst. */
+    val gaveUpIds: Set<String> = emptySet(),
     /** Gewählte Stufe; zählt nur, wenn der Katalog mehrere Stufen enthält. */
     val level: StoryLevel = StoryLevel.LEICHT,
     /** Kurze Rückmeldung für die Snackbar (Import usw.). */
@@ -58,7 +67,15 @@ data class StoriesUiState(
     /** Geschichten der gewählten Stufe. */
     val playable: List<Story> get() = if (hasLevels) stories.filter { it.level == activeLevel } else stories
     val solvedCount: Int get() = playable.count { it.id in solvedIds }
-    val allSolved: Boolean get() = !loading && stories.isNotEmpty() && current == null
+
+    fun status(id: String): StoryStatus = when (id) {
+        in solvedIds -> StoryStatus.SOLVED
+        in gaveUpIds -> StoryStatus.GAVE_UP
+        else -> StoryStatus.OPEN
+    }
+
+    /** Jede Geschichte der Stufe ist gelöst oder aufgelöst. */
+    val allPlayed: Boolean get() = playable.isNotEmpty() && playable.all { status(it.id) != StoryStatus.OPEN }
 }
 
 class StoriesViewModel(
@@ -67,10 +84,14 @@ class StoriesViewModel(
     private val random: Random = Random.Default,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(StoriesUiState(autoRead = store.storyAutoRead, level = store.storyLevel, solvedIds = store.solvedStories))
+    private val _state = MutableStateFlow(
+        StoriesUiState(level = store.storyLevel, solvedIds = store.solvedStories, gaveUpIds = store.gaveUpStories),
+    )
     val state: StateFlow<StoriesUiState> = _state.asStateFlow()
 
     private var order: List<String> = emptyList()
+    /** Änderungen nacheinander auf die Platte schreiben. */
+    private val saveLock = Mutex()
 
     init {
         viewModelScope.launch {
@@ -88,14 +109,13 @@ class StoriesViewModel(
         _state.update { it.copy(stories = stories) }
         val current = _state.value.playable.firstOrNull { it.id == session.currentId }
         if (current == null) {
-            _state.update { it.copy(loading = false, stories = stories) }
-            moveTo(nextId(after = null))
+            _state.update { it.copy(loading = false) }
+            moveTo(null)
             return
         }
         _state.update {
             it.copy(
                 loading = false,
-                stories = stories,
                 current = current,
                 tipsShown = session.tipsShown,
                 bookFound = session.bookFound,
@@ -106,12 +126,14 @@ class StoriesViewModel(
         }
     }
 
-    /** Nächste noch nicht gelöste Geschichte der gewählten Stufe in der festen Zufallsreihenfolge. */
+    /** Nächste Geschichte der Stufe: erst die noch nie gespielten (blau), dann die aufgelösten (gelb). */
     private fun nextId(after: String?): String? {
-        val solved = _state.value.solvedIds
-        val playable = _state.value.playable.map { it.id }.toSet()
+        val s = _state.value
+        val playable = s.playable.map { it.id }.toSet()
         val start = order.indexOf(after) + 1
-        return (order.drop(start) + order.take(start)).firstOrNull { it in playable && it !in solved && it != after }
+        val candidates = (order.drop(start) + order.take(start)).filter { it in playable && it != after }
+        return candidates.firstOrNull { s.status(it) == StoryStatus.OPEN }
+            ?: candidates.firstOrNull { s.status(it) == StoryStatus.GAVE_UP }
     }
 
     private fun moveTo(id: String?) {
@@ -137,19 +159,32 @@ class StoriesViewModel(
         )
     }
 
+    /** Eine Kachel antippen: die angefangene Geschichte geht weiter, jede andere beginnt neu. */
+    fun open(id: String) {
+        if (_state.value.current?.id != id || _state.value.finished) moveTo(id)
+        _state.update { it.copy(overview = false) }
+    }
+
+    fun showOverview() = _state.update { it.copy(overview = true) }
+
     fun guess(input: String): Guess? {
         val s = _state.value
         val story = s.current ?: return null
         if (s.finished || input.isBlank()) return null
         val result = StoryGame.check(story, input)
         val solvedIds = if (result.solved) s.solvedIds + story.id else s.solvedIds
-        if (result.solved) store.solvedStories = solvedIds
+        val gaveUpIds = if (result.solved) s.gaveUpIds - story.id else s.gaveUpIds
+        if (result.solved) {
+            store.solvedStories = solvedIds
+            store.gaveUpStories = gaveUpIds
+        }
         _state.update {
             it.copy(
                 guesses = it.guesses + result,
                 bookFound = it.bookFound || result.bookPart == GuessPart.CORRECT,
                 solved = result.solved,
                 solvedIds = solvedIds,
+                gaveUpIds = gaveUpIds,
             )
         }
         save()
@@ -163,45 +198,99 @@ class StoriesViewModel(
     }
 
     fun giveUp() {
-        if (_state.value.finished) return
-        _state.update { it.copy(gaveUp = true) }
+        val s = _state.value
+        val story = s.current ?: return
+        if (s.finished) return
+        val gaveUpIds = if (story.id in s.solvedIds) s.gaveUpIds else s.gaveUpIds + story.id
+        store.gaveUpStories = gaveUpIds
+        _state.update { it.copy(gaveUp = true, gaveUpIds = gaveUpIds) }
         save()
     }
 
-    fun next() = moveTo(nextId(after = _state.value.current?.id))
+    /** Nächste Geschichte; sind alle gespielt, zurück zur Übersicht. */
+    fun next() {
+        val id = nextId(after = _state.value.current?.id)
+        moveTo(id)
+        if (id == null) showOverview()
+    }
 
     /** Stufe wechseln; die angefangene Geschichte kommt später wieder. */
     fun setLevel(level: StoryLevel) {
         if (_state.value.activeLevel == level) return
         store.storyLevel = level
         _state.update { it.copy(level = level) }
-        moveTo(nextId(after = null))
+        moveTo(null)
     }
 
     /** Alle Stufen zurücksetzen (Fortschritt in den Einstellungen gelöscht). */
     fun resetProgress() {
         store.solvedStories = emptySet()
+        store.gaveUpStories = emptySet()
         order = order.shuffled(random)
-        _state.update { it.copy(solvedIds = emptySet()) }
-        moveTo(nextId(after = null))
+        _state.update { it.copy(solvedIds = emptySet(), gaveUpIds = emptySet()) }
+        moveTo(null)
     }
 
-    /** Geschichten der gewählten Stufe wieder als ungelöst markieren und neu mischen. */
+    /** Geschichten der gewählten Stufe wieder blau machen und neu mischen. */
     fun startOver() {
         val playable = _state.value.playable.map { it.id }.toSet()
         val solvedIds = _state.value.solvedIds - playable
+        val gaveUpIds = _state.value.gaveUpIds - playable
         store.solvedStories = solvedIds
+        store.gaveUpStories = gaveUpIds
         order = order.shuffled(random)
-        _state.update { it.copy(solvedIds = solvedIds) }
-        moveTo(nextId(after = null))
-    }
-
-    fun setAutoRead(enabled: Boolean) {
-        store.storyAutoRead = enabled
-        _state.update { it.copy(autoRead = enabled) }
+        _state.update { it.copy(solvedIds = solvedIds, gaveUpIds = gaveUpIds) }
+        moveTo(null)
     }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    // --- Bearbeiten und Excel (aus der Katalog-Verwaltung) -------------------------------
+
+    /** Neue Id für eine neue Geschichte, aus der Auflösung gebildet. */
+    fun newId(title: String): String {
+        val base = CatalogImport.slugify(title.ifBlank { "geschichte" })
+        val used = _state.value.stories.map { it.id }.toSet()
+        if (base !in used) return base
+        return generateSequence(2) { it + 1 }.map { "$base-$it" }.first { it !in used }
+    }
+
+    /**
+     * Speichert eine geänderte oder neue Geschichte. Neue Bilder kommen als Bytes mit,
+     * die Id bleibt beim Bearbeiten gleich (der Lernstand bleibt erhalten).
+     */
+    fun saveStory(story: Story, imageBefore: StoryWorkbook.Image? = null, imageAfter: StoryWorkbook.Image? = null) {
+        // Neue Dateinamen, damit ein geändertes Bild nicht aus einem Zwischenspeicher kommt.
+        val stamp = System.currentTimeMillis()
+        val images = mutableMapOf<String, StoryWorkbook.Image>()
+        var saved = story
+        if (imageBefore != null) {
+            val name = "${story.id}_vorher_$stamp.${imageBefore.extension}"
+            images[name] = imageBefore
+            saved = saved.copy(imageBefore = name)
+        }
+        if (imageAfter != null) {
+            val name = "${story.id}_nachher_$stamp.${imageAfter.extension}"
+            images[name] = imageAfter
+            saved = saved.copy(imageAfter = name)
+        }
+        updateStories(images) { list ->
+            val index = list.indexOfFirst { it.id == saved.id }
+            if (index >= 0) list.toMutableList().apply { set(index, saved) } else list + saved
+        }
+    }
+
+    fun deleteStory(id: String) = updateStories(emptyMap()) { list -> list.filter { it.id != id } }
+
+    private fun updateStories(images: Map<String, StoryWorkbook.Image>, change: (List<Story>) -> List<Story>) {
+        val stories = change(_state.value.stories)
+        _state.update { s ->
+            val current = s.current?.let { c -> stories.firstOrNull { it.id == c.id } }
+            s.copy(stories = stories, current = current)
+        }
+        if (_state.value.current == null) moveTo(null)
+        viewModelScope.launch(Dispatchers.IO) { saveLock.withLock { repository.saveStories(stories, images) } }
+    }
 
     fun importXlsx(bytes: ByteArray) = replaceStories { repository.importXlsx(bytes) }
 
@@ -227,7 +316,7 @@ class StoriesViewModel(
             if (imported.problems.isNotEmpty()) {
                 text += " ${imported.problems.size} Hinweis(e), z. B. ${imported.problems.first()}"
             }
-            _state.update { it.copy(message = text) }
+            _state.update { it.copy(message = text, overview = true) }
         }
     }
 }

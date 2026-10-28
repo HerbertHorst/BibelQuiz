@@ -141,14 +141,25 @@ object BookNames {
         }
     }
 
-    /** Vorschläge für die Eingabe (volle Namen, die mit dem Getippten beginnen). */
-    fun suggestions(text: String, limit: Int = 4): List<String> {
+    /**
+     * Vorschläge für die Eingabe: das erkannte Buch (auch aus Abkürzungen wie „Apg“) und alle
+     * Bücher, deren Name mit dem Getippten beginnt – auch ohne Nummer („Kön“ -> 1. und 2. Könige)
+     * und egal ob „ö“, „oe“ oder „o“ getippt wird.
+     */
+    fun suggestions(text: String, limit: Int = 6): List<String> {
         val bookPart = parseInput(text).bookText
         val keys = keys(normalizeNumber(bookPart)).filter { it.isNotEmpty() }
         if (keys.isEmpty()) return emptyList()
-        return BibleBooks.ORDER.filter { book ->
+        val prefix = BibleBooks.ORDER.filter { book ->
             keys(book).any { full -> keys.any { full.startsWith(it) || full.trimStart { c -> c.isDigit() }.startsWith(it) } }
-        }.take(limit)
+        }
+        return (listOfNotNull(find(bookPart)) + prefix).distinct().take(limit)
+    }
+
+    /** Ersetzt den Buchteil der Eingabe durch [book] und behält ein schon getipptes Kapitel. */
+    fun complete(text: String, book: String): String {
+        val chapter = parseInput(text).chapter
+        return if (chapter != null) "$book $chapter" else "$book "
     }
 
     /** Eingabe zerlegt in Buchteil und (erstes) Kapitel. */

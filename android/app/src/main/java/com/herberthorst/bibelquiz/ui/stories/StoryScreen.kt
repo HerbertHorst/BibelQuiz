@@ -3,10 +3,8 @@ package com.herberthorst.bibelquiz.ui.stories
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -48,19 +46,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,7 +62,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,7 +81,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -121,44 +111,20 @@ import com.herberthorst.bibelquiz.stories.StoriesUiState
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.Story
 import com.herberthorst.bibelquiz.stories.StoryLevel
-import com.herberthorst.bibelquiz.stories.StorySpeaker
-import com.herberthorst.bibelquiz.stories.rememberStorySpeaker
+import com.herberthorst.bibelquiz.stories.StoryStatus
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
 import com.herberthorst.bibelquiz.ui.components.LocalShowScores
 import com.herberthorst.bibelquiz.ui.quiz.passageUrl
 import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import com.herberthorst.bibelquiz.ui.theme.QuoteStyle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-
-private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 @Composable
 fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val speaker = rememberStorySpeaker()
     val showScores = LocalShowScores.current
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@rememberLauncherForActivityResult
-        viewModel.importXlsx(bytes)
-    }
-    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val ok = runCatching {
-                val bytes = viewModel.exportXlsx()
-                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
-            }.isSuccess
-            snackbar.showSnackbar(if (ok) "Excel-Datei gespeichert." else "Speichern hat nicht geklappt.")
-        }
-    }
+    var confirmReset by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
@@ -166,92 +132,81 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
         snackbar.showSnackbar(message)
     }
 
-    // Vorlesen: beim Öffnen einer neuen Geschichte die Geschichte, nach dem Erraten die Auflösung.
     val story = state.current
-    LaunchedEffect(story?.id, state.finished, state.autoRead) {
-        if (story == null || !state.autoRead) return@LaunchedEffect
-        speaker.speak(if (state.finished) solutionSpeech(story, state.solved) else storySpeech(story))
-    }
+    val playing = !state.overview && story != null
+    // Zurück aus einer Geschichte führt zur Übersicht, nicht ins Menü.
+    BackHandler(enabled = playing) { viewModel.showOverview() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
+            val gaveUp = state.playable.count { state.status(it.id) == StoryStatus.GAVE_UP }
             AppTopBar(
                 title = "Rätsel-Geschichten",
-                subtitle = if (showScores && state.stories.isNotEmpty()) "${state.solvedCount} von ${state.playable.size} gelöst" else "Finde Buch und Kapitel",
-                onBack = {
-                    speaker.stop()
-                    onMenu()
+                subtitle = when {
+                    state.playable.isEmpty() -> "Finde Buch und Kapitel"
+                    showScores || !playing -> "${state.solvedCount} von ${state.playable.size} erraten" + if (gaveUp > 0) " · $gaveUp aufgelöst" else ""
+                    else -> "Finde Buch und Kapitel"
                 },
+                onBack = { if (playing) viewModel.showOverview() else onMenu() },
             ) {
-                IconButton(
-                    onClick = {
-                        if (state.autoRead) speaker.stop()
-                        viewModel.setAutoRead(!state.autoRead)
-                    },
-                    modifier = Modifier.testTag("autoReadButton"),
-                ) {
-                    Icon(
-                        if (state.autoRead) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                        contentDescription = if (state.autoRead) "Automatisch vorlesen aus" else "Automatisch vorlesen an",
-                    )
+                if (playing) {
+                    IconButton(onClick = viewModel::showOverview, modifier = Modifier.testTag("overviewButton")) {
+                        Icon(Icons.Rounded.GridView, contentDescription = "Alle Geschichten")
+                    }
                 }
-                StoryMenu(
-                    onImport = { picker.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) },
-                    onExport = { saver.launch("Raetsel-Geschichten.xlsx") },
-                    onRestore = viewModel::restoreBundled,
-                    onStartOver = viewModel::startOver,
-                )
+                StoryMenu(onStartOver = { confirmReset = true })
             }
         },
         bottomBar = {
             when {
-                story == null -> Unit
-                state.finished -> NextButton {
-                    speaker.stop()
-                    viewModel.next()
-                }
+                !playing -> Unit
+                state.finished -> NextButton(viewModel::next)
                 else -> GuessBar(state = state, onGuess = viewModel::guess)
             }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.hasLevels) {
-                LevelSwitch(levels = state.levels, selected = state.activeLevel) {
-                    speaker.stop()
-                    viewModel.setLevel(it)
-                }
+            if (state.hasLevels && !playing) {
+                LevelSwitch(levels = state.levels, selected = state.activeLevel, onChange = viewModel::setLevel)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.loading -> Unit
                     state.stories.isEmpty() -> CenteredMessage(
                         "Keine Geschichten",
-                        "Lade eine Excel-Datei über das Menü oben rechts.",
+                        "Geschichten lassen sich in den Einstellungen unter „Rätsel-Geschichten“ laden oder wiederherstellen.",
                         "Standard wiederherstellen",
                         viewModel::restoreBundled,
                     )
-                    story == null -> CenteredMessage(
-                        "Alle Geschichten gelöst!",
-                        "Super! Du hast alle ${state.playable.size} ${if (state.hasLevels) "Geschichten der Stufe „${state.activeLevel.label}“" else "Geschichten"} erraten. " +
-                            (state.levels.firstOrNull { it > state.activeLevel }?.takeIf { state.hasLevels }?.let { "Probier doch mal „${it.label}“! " } ?: "") +
-                            "Eigene Geschichten kannst du über eine Excel-Datei hinzufügen (Menü oben rechts).",
-                        "Nochmal von vorn",
-                        viewModel::startOver,
-                    )
+                    !playing -> StoryOverview(state, viewModel, onStartOver = { confirmReset = true })
                     else -> AnimatedContent(
-                        targetState = story.id,
+                        targetState = story!!.id,
                         transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
                         label = "story",
                     ) {
-                        StoryContent(state, viewModel, speaker, questionSize)
+                        StoryContent(state, viewModel, questionSize)
                     }
                 }
             }
         }
     }
+
+    if (confirmReset) {
+        val level = if (state.hasLevels) " der Stufe „${state.activeLevel.label}“" else ""
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Neu anfangen?") },
+            text = { Text("Alle Geschichten$level werden wieder blau (noch nicht gespielt).") },
+            confirmButton = {
+                TextButton(onClick = { confirmReset = false; viewModel.startOver() }, modifier = Modifier.testTag("confirmReset")) { Text("Zurücksetzen") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Abbrechen") } },
+        )
+    }
 }
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -268,13 +223,8 @@ private fun LevelSwitch(levels: List<StoryLevel>, selected: StoryLevel, onChange
     }
 }
 
-private fun storySpeech(story: Story) = listOf(story.teaser, story.text).filter { it.isNotBlank() }.joinToString(". ")
-
-private fun solutionSpeech(story: Story, solved: Boolean) =
-    (if (solved) "Richtig! " else "Die Auflösung: ") + "${story.title}. ${story.summary}"
-
 @Composable
-private fun StoryMenu(onImport: () -> Unit, onExport: () -> Unit, onRestore: () -> Unit, onStartOver: () -> Unit) {
+private fun StoryMenu(onStartOver: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.testTag("storyMenu")) {
@@ -282,32 +232,18 @@ private fun StoryMenu(onImport: () -> Unit, onExport: () -> Unit, onRestore: () 
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Geschichten aus Excel laden") },
-                leadingIcon = { Icon(Icons.Rounded.UploadFile, contentDescription = null) },
-                onClick = { open = false; onImport() },
-            )
-            DropdownMenuItem(
-                text = { Text("Excel-Datei speichern") },
-                leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
-                onClick = { open = false; onExport() },
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Standard wiederherstellen") },
-                leadingIcon = { Icon(Icons.Rounded.Restore, contentDescription = null) },
-                onClick = { open = false; onRestore() },
-            )
-            DropdownMenuItem(
-                text = { Text("Gelöste zurücksetzen") },
+                text = { Text("Fortschritt zurücksetzen") },
                 leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
                 onClick = { open = false; onStartOver() },
+                modifier = Modifier.testTag("menuStartOver"),
             )
         }
     }
 }
 
+
 @Composable
-private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, speaker: StorySpeaker, questionSize: QuestionSize) {
+private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, questionSize: QuestionSize) {
     val story = state.current ?: return
     var confirmGiveUp by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -326,12 +262,11 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, spe
                 finished = state.finished,
                 image = viewModel.imageFile(if (state.finished) story.imageAfter ?: story.imageBefore else story.imageBefore),
                 questionSize = questionSize,
-                speaker = speaker,
             )
             if (state.finished) {
                 SolutionCard(story, solved = state.solved)
             } else {
-                GuessFeedback(state)
+                GuessHistory(state)
                 TipList(state.visibleTips)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(
@@ -370,7 +305,7 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, spe
 }
 
 @Composable
-private fun StoryCard(story: Story, finished: Boolean, image: File?, questionSize: QuestionSize, speaker: StorySpeaker) {
+private fun StoryCard(story: Story, finished: Boolean, image: File?, questionSize: QuestionSize) {
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -379,29 +314,12 @@ private fun StoryCard(story: Story, finished: Boolean, image: File?, questionSiz
     ) {
         StoryImage(image)
         Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (finished) story.title else story.teaser.ifBlank { "Rätsel-Geschichte" },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = if (finished) LocalQuizColors.current.correct else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f).testTag("storyTitle"),
-                )
-                if (speaker.available) {
-                    IconButton(
-                        onClick = {
-                            if (speaker.speaking) speaker.stop()
-                            else speaker.speak(if (finished) "${story.title}. ${story.summary}" else storySpeech(story))
-                        },
-                        modifier = Modifier.testTag("speakButton"),
-                    ) {
-                        Icon(
-                            if (speaker.speaking) Icons.Rounded.Stop else Icons.Rounded.RecordVoiceOver,
-                            contentDescription = if (speaker.speaking) "Vorlesen stoppen" else "Vorlesen",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
+            Text(
+                if (finished) story.title else story.teaser.ifBlank { "Rätsel-Geschichte" },
+                style = MaterialTheme.typography.titleLarge,
+                color = if (finished) LocalQuizColors.current.correct else MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.testTag("storyTitle"),
+            )
             Spacer(Modifier.height(8.dp))
             // Nach dem Auflösen eingeklappt (antippen zeigt alles), damit die Auflösung gleich sichtbar ist.
             var expanded by remember(finished) { mutableStateOf(!finished) }
@@ -509,7 +427,7 @@ private fun GuessFeedback(state: StoriesUiState) {
         if (last.solved) return@LaunchedEffect
         for (x in listOf(14f, -12f, 9f, -6f, 3f, 0f)) shake.animateTo(x, tween(45))
     }
-    Column(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }.testTag("guessResult"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PartBox("Buch", if (state.bookFound) foundBook ?: state.current?.answer?.book.orEmpty() else last.book ?: "?", bookState, Modifier.weight(1f).testTag("bookBox"))
             PartBox(
@@ -525,21 +443,27 @@ private fun GuessFeedback(state: StoriesUiState) {
         Text(
             feedbackText(last, state.bookFound),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+            color = if (last.bookPart == GuessPart.CORRECT) LocalQuizColors.current.correct else LocalQuizColors.current.wrong,
             modifier = Modifier.testTag("feedbackText"),
         )
-        if (state.guesses.size > 1) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Bisher:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterVertically))
-                for (g in state.guesses.dropLast(1).takeLast(8)) {
-                    val colors = LocalQuizColors.current
-                    Surface(
-                        shape = CircleShape,
-                        color = if (g.bookPart == GuessPart.CORRECT) colors.correctContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    ) {
-                        Text(g.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                    }
-                }
+    }
+}
+
+/** Frühere Versuche zur aktuellen Geschichte (der letzte steht unten an der Eingabe). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuessHistory(state: StoriesUiState) {
+    if (state.guesses.size < 2) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Bisher:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterVertically))
+        for (g in state.guesses.dropLast(1).takeLast(8)) {
+            val colors = LocalQuizColors.current
+            Surface(
+                shape = CircleShape,
+                color = if (g.bookPart == GuessPart.CORRECT) colors.correctContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Text(g.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
             }
         }
     }
@@ -585,7 +509,7 @@ private fun PartBox(label: String, value: String, part: GuessPart, modifier: Mod
         border = BorderStroke(if (part == GuessPart.MISSING) 1.dp else 2.dp, border),
         modifier = modifier,
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.75f))
                 Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -636,12 +560,16 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
         input = TextFieldValue(keep, TextRange(keep.length))
         if (result.solved) focus.clearFocus()
     }
-    val parsed = BookNames.parseInput(input.text)
     val suggestions = remember(input.text) {
-        // Nur solange das Buch noch getippt wird (nicht nach "Johannes " oder mit Kapitel).
-        val typingBook = parsed.chapter == null && input.text.isNotBlank() &&
-            !(input.text.endsWith(" ") && BookNames.find(parsed.bookText) != null)
-        if (typingBook) BookNames.suggestions(input.text) else emptyList()
+        val parsed = BookNames.parseInput(input.text)
+        val known = BookNames.find(parsed.bookText)
+        val options = if (input.text.isBlank()) emptyList() else BookNames.suggestions(input.text)
+        when {
+            // Buch eindeutig und schon fertig getippt ("Johannes " oder "Johannes 3"): nichts mehr vorschlagen.
+            known != null && options.size <= 1 && (parsed.chapter != null || input.text.endsWith(" ")) -> emptyList()
+            known != null && options == listOf(known) && parsed.bookText.equals(known, ignoreCase = true) -> emptyList()
+            else -> options
+        }
     }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -651,11 +579,16 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Ergebnis direkt über dem Eingabefeld, damit es auch bei offener Tastatur zu sehen ist.
+            GuessFeedback(state)
             if (suggestions.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (book in suggestions) {
                         Surface(
-                            onClick = { input = TextFieldValue("$book ", TextRange(book.length + 1)) },
+                            onClick = {
+                                val text = BookNames.complete(input.text, book)
+                                input = TextFieldValue(text, TextRange(text.length))
+                            },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerLowest,
                             modifier = Modifier.testTag("suggestion_$book"),

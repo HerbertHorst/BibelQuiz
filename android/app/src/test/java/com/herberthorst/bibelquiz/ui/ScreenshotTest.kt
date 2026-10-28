@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -33,6 +35,7 @@ import com.herberthorst.bibelquiz.quiz.QuizFilter
 import androidx.compose.ui.test.performTextReplacement
 import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
 import org.junit.Assert.assertEquals
+import com.herberthorst.bibelquiz.stories.BookRef
 import com.herberthorst.bibelquiz.stories.GuessPart
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.StoryLevel
@@ -391,63 +394,129 @@ class ScreenshotTest {
         compose.waitForIdle()
     }
 
+    private fun openTile(scenario: ActivityScenario<MainActivity>, index: Int = 0): com.herberthorst.bibelquiz.stories.Story {
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
+        val story = storiesVm(scenario).state.value.playable[index]
+        compose.onNodeWithTag("storyOverview").performScrollToKey(story.id)
+        compose.onNodeWithTag("storyTile_${story.id}").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyText"), 5_000)
+        return story
+    }
+
+    /** Vorschaubilder der Kacheln laden im Hintergrund. */
+    private fun overviewShot(name: String) {
+        repeat(3) { Thread.sleep(300); compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        shot(name)
+    }
+
     @Test
     fun stories() {
         val scenario = start(Area.STORIES, seed = 7)
-        compose.waitUntilAtLeastOneExists(hasTestTag("storyText"), 15_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
+        overviewShot("32_raetsel_uebersicht")
+        val story = openTile(scenario, index = 1)
         compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 5_000)
-        shot("32_raetsel_geschichte")
-        val story = storiesVm(scenario).state.value.current!!
+        shot("33_raetsel_geschichte")
 
         // Zwei Tippstufen aufdecken und ein Buch eintippen (Vorschläge erscheinen).
         compose.onNodeWithTag("tipButton").performClick()
         compose.onNodeWithTag("tipButton").performClick()
         compose.onNodeWithTag("guessInput").performTextInput(story.answer.book.take(3))
         compose.onNodeWithTag("tips").performScrollTo()
-        shot("33_raetsel_tipps")
+        shot("34_raetsel_tipps")
 
-        // Falsches Buch: rot. Richtiges Buch, falsches Kapitel: Buch grün.
+        // Falsches Buch: rot direkt über der Eingabe. Richtiges Buch, falsches Kapitel: Buch grün.
         val wrongBook = if (story.answer.book == "Daniel") "Esther" else "Daniel"
         guess("$wrongBook 3")
         check(storiesVm(scenario).state.value.lastGuess!!.bookPart == GuessPart.WRONG)
+        compose.onNodeWithTag("guessResult").assertExists()
+        shot("35_raetsel_falsch")
         val wrongChapter = (1..200).first { it !in story.answer.chapters }
         guess("${story.answer.book} $wrongChapter")
         check(storiesVm(scenario).state.value.bookFound)
-        compose.onNodeWithTag("bookBox").performScrollTo()
-        shot("34_raetsel_buch_gruen")
+        shot("36_raetsel_buch_gruen")
 
         guess("${story.answer.book} ${story.answer.chapters.first()}")
         compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
         check(storiesVm(scenario).state.value.solved)
-        shot("35_raetsel_geloest")
+        shot("37_raetsel_geloest")
 
-        compose.onNodeWithTag("nextStory").performClick()
-        compose.waitForIdle()
-        check(storiesVm(scenario).state.value.current!!.id != story.id)
-        compose.onNodeWithTag("storyMenu").performClick()
-        shot("36_raetsel_menue")
+        // Zurück zur Übersicht: die gelöste Kachel ist grün.
+        compose.onNodeWithTag("overviewButton").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 5_000)
+        check(storiesVm(scenario).state.value.solvedIds.contains(story.id))
+        overviewShot("38_raetsel_uebersicht_gruen")
     }
 
     @Test
     fun storiesLight() {
         val scenario = start(Area.STORIES, theme = ThemeMode.LIGHT, seed = 3)
-        compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 15_000)
+        val story = openTile(scenario)
         compose.onNodeWithTag("tipButton").performClick()
-        guess("Mose 3")
-        shot("37_raetsel_hell")
+        // Buchvorschläge ohne Nummer und mit „o“ statt „ö“.
+        compose.onNodeWithTag("guessInput").performTextInput("Konige 2")
+        compose.waitUntilAtLeastOneExists(hasTestTag("suggestion_1. Könige"), 5_000)
+        compose.onNodeWithTag("suggestion_2. Könige").assertExists()
+        shot("39_raetsel_buch_vorschlaege_hell")
+        compose.onNodeWithTag("suggestion_2. Könige").performClick()
+        compose.onNodeWithTag("guessInput").assert(hasText("2. Könige 2"))
+        compose.onNodeWithTag("guessButton").performClick()
+        compose.waitForIdle()
+        shot("40_raetsel_hell")
         compose.onNodeWithTag("giveUpButton").performScrollTo().performClick()
         compose.onNodeWithTag("confirmGiveUp").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
         check(storiesVm(scenario).state.value.gaveUp)
-        shot("38_raetsel_aufgeloest_hell")
+        shot("41_raetsel_aufgeloest_hell")
+
+        // Aufgelöst ohne Erraten: gelb in der Übersicht. Zurück-Taste führt zur Übersicht.
+        scenario.back()
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 5_000)
+        check(storiesVm(scenario).state.value.gaveUpIds.contains(story.id))
+        overviewShot("42_raetsel_uebersicht_hell")
 
         // Stufe „schwer“: nur noch schwere Geschichten.
-        check(storiesVm(scenario).state.value.current!!.level == StoryLevel.LEICHT)
         compose.onNodeWithTag("levelSchwer").performClick()
         compose.waitForIdle()
-        compose.waitUntilAtLeastOneExists(hasTestTag("storyImage"), 5_000)
-        check(storiesVm(scenario).state.value.current!!.level == StoryLevel.SCHWER)
-        shot("39_raetsel_schwer_hell")
+        check(storiesVm(scenario).state.value.playable.all { it.level == StoryLevel.SCHWER })
+        overviewShot("43_raetsel_schwer_hell")
+    }
+
+    @Test
+    fun storyEditor() {
+        val scenario = start(Area.STORIES, seed = 5)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
+        scenario.back()
+        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
+        compose.onNodeWithTag("openStoryEdits").performScrollTo()
+        shot("44_einstellungen_geschichten")
+        compose.onNodeWithTag("openStoryEdits").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("searchStories"), 5_000)
+        shot("45_geschichten_liste")
+        val vm = storiesVm(scenario)
+        val first = vm.state.value.stories.first()
+        compose.onNodeWithTag("storyRow_${first.id}").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("textField"), 5_000)
+        shot("46_geschichte_bearbeiten")
+        compose.onNodeWithTag("teaserField").performTextReplacement("Neuer Rätseltitel")
+        compose.onNodeWithTag("saveStory").performClick()
+        compose.waitForIdle()
+        assertEquals("Neuer Rätseltitel", vm.state.value.stories.first { it.id == first.id }.teaser)
+
+        // Neue Geschichte anlegen.
+        compose.onNodeWithTag("addStory").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("textField"), 5_000)
+        compose.onNodeWithTag("textField").performTextReplacement("Er schlief im Schiff, während die anderen um ihr Leben fürchteten.")
+        compose.onNodeWithTag("storyBookPicker").performClick()
+        compose.onNodeWithText("Jona").performScrollTo().performClick()
+        compose.onNodeWithTag("chapterField").performTextReplacement("1")
+        compose.onNodeWithTag("titleField").performScrollTo().performTextReplacement("Jona im Sturm")
+        shot("47_neue_geschichte")
+        compose.onNodeWithTag("saveStory").performClick()
+        compose.waitForIdle()
+        val added = vm.state.value.stories.last()
+        assertEquals("Jona im Sturm", added.title)
+        assertEquals(BookRef("Jona", listOf(1)), added.answer)
     }
 
     @Test
