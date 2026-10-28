@@ -93,6 +93,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
@@ -553,11 +556,21 @@ private fun TipList(tips: List<String>) {
 private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
     var input by rememberSaveable(state.current?.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val focus = LocalFocusManager.current
+    var chapter by rememberSaveable(state.current?.id) { mutableStateOf("") }
+    // Nach dem richtigen Buch: zwei Felder (Buch fest, Kapitel als Zahl). Antippen des Buchs erlaubt wieder freie Eingabe.
+    var freeInput by rememberSaveable(state.current?.id) { mutableStateOf(false) }
+    val foundBook = state.guesses.lastOrNull { it.bookPart == GuessPart.CORRECT }?.book
     fun submit() {
         val result = onGuess(input.text) ?: return
-        // Buch richtig: stehen lassen, damit nur noch das Kapitel getippt werden muss.
-        val keep = if (result.bookPart == GuessPart.CORRECT && !result.solved) "${result.book} " else ""
-        input = TextFieldValue(keep, TextRange(keep.length))
+        input = TextFieldValue("")
+        if (result.bookPart == GuessPart.CORRECT) freeInput = false
+        if (result.solved) focus.clearFocus()
+    }
+    fun submitChapter() {
+        val book = foundBook ?: return
+        if (chapter.isBlank()) return
+        val result = onGuess("$book $chapter") ?: return
+        chapter = ""
         if (result.solved) focus.clearFocus()
     }
     val suggestions = remember(input.text) {
@@ -580,8 +593,8 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Ergebnis direkt über dem Eingabefeld, damit es auch bei offener Tastatur zu sehen ist.
-            GuessFeedback(state)
-            if (suggestions.isNotEmpty()) {
+            if (foundBook != null && !freeInput) ChapterFeedback(state) else GuessFeedback(state)
+            if (suggestions.isNotEmpty() && (foundBook == null || freeInput)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (book in suggestions) {
                         Surface(
@@ -598,29 +611,118 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    label = { Text("Buch und Kapitel") },
-                    placeholder = { Text("z. B. Jona 2") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.weight(1f).testTag("guessInput"),
+            if (foundBook != null && !freeInput) {
+                ChapterInput(
+                    book = foundBook,
+                    chapter = chapter,
+                    onChapter = { chapter = it.filter(Char::isDigit).take(3) },
+                    onSubmit = ::submitChapter,
+                    onChangeBook = { freeInput = true },
                 )
-                Spacer(Modifier.width(10.dp))
-                Button(
-                    onClick = { submit() },
-                    enabled = input.text.isNotBlank(),
-                    shape = CircleShape,
-                    modifier = Modifier.size(56.dp).testTag("guessButton"),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                ) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Prüfen")
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        singleLine = true,
+                        label = { Text("Buch und Kapitel") },
+                        placeholder = { Text("z. B. Jona 2") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        modifier = Modifier.weight(1f).testTag("guessInput"),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    CheckButton(enabled = input.text.isNotBlank(), onClick = ::submit)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CheckButton(enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        modifier = Modifier.size(56.dp).testTag("guessButton"),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    ) {
+        Icon(Icons.Rounded.Check, contentDescription = "Prüfen")
+    }
+}
+
+/** Kurze Rückmeldung im Kapitel-Modus (das Buch steht schon grün im Feld darunter). */
+@Composable
+private fun ChapterFeedback(state: StoriesUiState) {
+    val last = state.lastGuess ?: return
+    val colors = LocalQuizColors.current
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(state.guesses.size) {
+        if (last.solved) return@LaunchedEffect
+        for (x in listOf(14f, -12f, 9f, -6f, 3f, 0f)) shake.animateTo(x, tween(45))
+    }
+    val (text, right) = when {
+        last.bookPart == GuessPart.CORRECT && last.chapterPart == GuessPart.WRONG -> "Kapitel ${last.chapter} stimmt nicht." to false
+        last.bookPart == GuessPart.CORRECT -> "Das Buch stimmt! Welches Kapitel?" to true
+        else -> feedbackText(last, state.bookFound) to false
+    }
+    Row(
+        Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }.testTag("guessResult"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (right) Icons.Rounded.Check else Icons.Rounded.Close,
+            contentDescription = null,
+            tint = if (right) colors.correct else colors.wrong,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (right) colors.correct else colors.wrong,
+            modifier = Modifier.testTag("feedbackText"),
+        )
+    }
+}
+
+/** Buch schon erraten: Buch steht fest (grün), getippt wird nur noch das Kapitel mit Zahlentastatur. */
+@Composable
+private fun ChapterInput(book: String, chapter: String, onChapter: (String) -> Unit, onSubmit: () -> Unit, onChangeBook: () -> Unit) {
+    val colors = LocalQuizColors.current
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(book) { runCatching { focus.requestFocus() } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            onClick = onChangeBook,
+            shape = MaterialTheme.shapes.extraSmall,
+            color = colors.correctContainer,
+            contentColor = colors.onCorrectContainer,
+            border = BorderStroke(2.dp, colors.correct),
+            modifier = Modifier.weight(1.4f).height(56.dp).testTag("bookFixed"),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Buch", style = MaterialTheme.typography.labelSmall, color = colors.onCorrectContainer.copy(alpha = 0.75f))
+                    Text(book, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Rounded.Check, contentDescription = "Buch richtig", tint = colors.correct)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        OutlinedTextField(
+            value = chapter,
+            onValueChange = onChapter,
+            singleLine = true,
+            label = { Text("Kapitel") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+            modifier = Modifier.weight(1f).focusRequester(focus).testTag("chapterInput"),
+        )
+        Spacer(Modifier.width(10.dp))
+        CheckButton(enabled = chapter.isNotBlank(), onClick = onSubmit)
     }
 }
 

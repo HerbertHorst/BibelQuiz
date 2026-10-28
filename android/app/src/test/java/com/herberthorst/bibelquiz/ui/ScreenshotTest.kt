@@ -434,9 +434,16 @@ class ScreenshotTest {
         val wrongChapter = (1..200).first { it !in story.answer.chapters }
         guess("${story.answer.book} $wrongChapter")
         check(storiesVm(scenario).state.value.bookFound)
+        // Buch erraten: Buch steht fest, nur noch das Kapitel (Zahlentastatur) eintippen.
+        compose.onNodeWithTag("bookFixed").assertExists()
+        compose.onNodeWithTag("chapterInput").performTextInput("${wrongChapter + 1}x")
+        compose.onNodeWithTag("chapterInput").assert(hasText("${wrongChapter + 1}"))
+        compose.onNodeWithTag("chapterInput").performTextClearance()
         shot("36_raetsel_buch_gruen")
 
-        guess("${story.answer.book} ${story.answer.chapters.first()}")
+        compose.onNodeWithTag("chapterInput").performTextInput("${story.answer.chapters.first()}")
+        compose.onNodeWithTag("guessButton").performClick()
+        compose.waitForIdle()
         compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
         check(storiesVm(scenario).state.value.solved)
         shot("37_raetsel_geloest")
