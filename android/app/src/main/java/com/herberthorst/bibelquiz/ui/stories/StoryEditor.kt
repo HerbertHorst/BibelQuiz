@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -65,6 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +76,11 @@ import com.herberthorst.bibelquiz.stories.BookNames
 import com.herberthorst.bibelquiz.stories.BookRef
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.Story
+import com.herberthorst.bibelquiz.stories.StoryChange
+import com.herberthorst.bibelquiz.ui.edit.HistoryRow
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import com.herberthorst.bibelquiz.stories.StoryLevel
 import com.herberthorst.bibelquiz.stories.StoryWorkbook
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
@@ -86,10 +94,18 @@ fun StoryEditsScreen(viewModel: StoriesViewModel, onBack: () -> Unit) {
     var filter by remember { mutableStateOf<StoryLevel?>(null) }
     var editing by remember { mutableStateOf<Story?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    val history by viewModel.history.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar(title = "Geschichten bearbeiten", subtitle = "${state.stories.size} Geschichten", onBack = onBack) },
+        topBar = {
+            AppTopBar(title = "Geschichten bearbeiten", subtitle = "${state.stories.size} Geschichten", onBack = onBack) {
+                IconButton(onClick = { showHistory = true }, modifier = Modifier.testTag("storyHistory")) {
+                    Icon(Icons.Rounded.History, contentDescription = "Verlauf")
+                }
+            }
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { creating = true },
@@ -140,6 +156,8 @@ fun StoryEditsScreen(viewModel: StoriesViewModel, onBack: () -> Unit) {
             }
         }
     }
+
+    if (showHistory) StoryHistoryDialog(history, onUndo = viewModel::undo, onDismiss = { showHistory = false })
 
     val target = editing
     if (target != null || creating) {
@@ -192,6 +210,9 @@ private fun StoryRow(story: Story, onClick: () -> Unit) {
 
 private data class TipDraft(val id: Int, val text: String)
 
+/** Eine weitere richtige Stelle im Editor (Buch aus der Liste, Kapitel als Text). */
+private data class AlsoDraft(val id: Int, val book: String, val chapters: String)
+
 /** Neu gewähltes Bild oder das vorhandene (Dateiname); null = kein Bild. */
 private sealed interface ImageDraft {
     data class Existing(val name: String) : ImageDraft
@@ -218,7 +239,12 @@ fun StoryEditorDialog(
     var text by remember { mutableStateOf(story?.text.orEmpty()) }
     var book by remember { mutableStateOf(story?.answer?.book.orEmpty()) }
     var chapters by remember { mutableStateOf(story?.answer?.let { BookRef("", it.chapters).label.trim() }.orEmpty()) }
-    var also by remember { mutableStateOf(story?.alsoCorrect?.joinToString("; ") { it.label }.orEmpty()) }
+    var nextAlso by remember { mutableStateOf(story?.alsoCorrect?.size ?: 0) }
+    val also = remember {
+        mutableStateListOf<AlsoDraft>().apply {
+            story?.alsoCorrect?.forEachIndexed { i, ref -> add(AlsoDraft(i, ref.book, BookRef("", ref.chapters).label.trim())) }
+        }
+    }
     var passage by remember { mutableStateOf(story?.passage.orEmpty()) }
     var title by remember { mutableStateOf(story?.title.orEmpty()) }
     var summary by remember { mutableStateOf(story?.summary.orEmpty()) }
@@ -229,13 +255,15 @@ fun StoryEditorDialog(
     var confirmDelete by remember { mutableStateOf(false) }
 
     val chapterList = BookNames.parseChapters(chapters)
-    val alsoParts = also.split(';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-    val alsoRefs = alsoParts.mapNotNull { BookNames.parseRef(it) }
+    val alsoFilled = also.filter { it.book.isNotBlank() || it.chapters.isNotBlank() }
+    val alsoRefs = alsoFilled.filter { it.book.isNotBlank() }.map { BookRef(it.book, BookNames.parseChapters(it.chapters)) }
     val problem = when {
         text.isBlank() -> "Die Geschichte fehlt."
         book.isBlank() -> "Buch wählen."
         chapterList.isEmpty() -> "Kapitel als Zahl angeben, z. B. 3 oder 1-2."
-        alsoRefs.size < alsoParts.size -> "„Auch richtig“: Buch nicht erkannt (mehrere mit ; trennen)."
+        alsoRefs.size < alsoFilled.size -> "Weitere richtige Bibelstelle: Buch wählen."
+        alsoFilled.any { it.chapters.isNotBlank() && BookNames.parseChapters(it.chapters).isEmpty() } ->
+            "Weitere richtige Bibelstelle: Kapitel als Zahl angeben, z. B. 3 oder 1-2."
         title.isBlank() -> "Auflösung (Titel) fehlt."
         else -> null
     }
@@ -297,9 +325,37 @@ fun StoryEditorDialog(
                 Field("Rätseltitel (vor dem Raten, darf in die Irre führen)", teaser, { teaser = it }, "teaserField")
                 Field("Geschichte", text, { text = it }, "textField", minLines = 4)
                 Text("Lösung", style = MaterialTheme.typography.titleSmall)
-                BookPicker(book) { book = it }
-                Field("Kapitel (z. B. 3 oder 1-2)", chapters, { chapters = it }, "chapterField", singleLine = true)
-                Field("Auch richtig (freiwillig, z. B. Markus 2; Lukas 5)", also, { also = it }, "alsoField", singleLine = true)
+                BookPicker(book, tag = "storyBookPicker") { book = it }
+                Field("Kapitel (z. B. 3 oder 1-2)", chapters, { chapters = it }, "chapterField", singleLine = true, number = true)
+                Text("Weitere richtige Bibelstellen (freiwillig)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Eine zweite Stelle, die ebenfalls als richtig zählt, z. B. derselbe Bericht in einem anderen Evangelium. Ohne Kapitel zählt das ganze Buch.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                also.forEachIndexed { index, ref ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1.4f)) {
+                            BookPicker(ref.book, label = "${index + 2}. Bibelstelle", tag = "alsoBook$index") { also[index] = ref.copy(book = it) }
+                        }
+                        OutlinedTextField(
+                            value = ref.chapters,
+                            onValueChange = { also[index] = ref.copy(chapters = it) },
+                            label = { Text("Kapitel") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f).testTag("alsoChapter$index"),
+                        )
+                        IconButton(onClick = { also.removeAt(index) }) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Bibelstelle entfernen")
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { also.add(AlsoDraft(nextAlso++, "", "")) }, modifier = Modifier.testTag("addAlso")) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Weitere richtige Bibelstelle")
+                }
                 Field("Bibelstelle zum Nachlesen (z. B. Jona 1,1-17)", passage, { passage = it }, "passageField", singleLine = true)
                 Text("Tipps – werden der Reihe nach aufgedeckt", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -369,6 +425,7 @@ private fun Field(
     tag: String,
     singleLine: Boolean = false,
     minLines: Int = 1,
+    number: Boolean = false,
 ) {
     OutlinedTextField(
         value = value,
@@ -376,22 +433,24 @@ private fun Field(
         label = { Text(label) },
         singleLine = singleLine,
         minLines = minLines,
+        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BookPicker(value: String, onPick: (String) -> Unit) {
+private fun BookPicker(value: String, label: String = "Buch", tag: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
             value = value,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Buch") },
+            label = { Text(label) },
+            singleLine = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable).testTag("storyBookPicker"),
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable).testTag(tag),
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (book in BibleBooks.ORDER) {
@@ -454,4 +513,101 @@ private fun ImageSlot(
             TextButton(onClick = { onChange(null) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Bild entfernen") }
         }
     }
+}
+
+/** Verlauf der Änderungen an den Geschichten, neueste zuerst, jeweils rückgängig zu machen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StoryHistoryDialog(history: List<StoryChange>, onUndo: (StoryChange) -> Unit, onDismiss: () -> Unit) {
+    var undo by remember { mutableStateOf<StoryChange?>(null) }
+    val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.GERMANY) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("Verlauf")
+                            Text("Rätsel-Geschichten", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Schließen") } },
+                )
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) { padding ->
+            LazyColumn(
+                Modifier.padding(padding).fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (history.isEmpty()) {
+                    item { Text("Noch keine Änderungen.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                items(history.reversed(), key = { "${it.at}:${it.id}" }) { change ->
+                    val what = when {
+                        change.before == null -> "neu"
+                        change.after == null -> "gelöscht"
+                        else -> "geändert"
+                    }
+                    HistoryRow(
+                        heading = "${(change.after ?: change.before)?.title.orEmpty()} · $what · ${format.format(Date(change.at))}",
+                        undoLabel = when (what) {
+                            "neu" -> "Wieder entfernen"
+                            "gelöscht" -> "Wiederherstellen"
+                            else -> "Rückgängig"
+                        },
+                        onUndo = { undo = change },
+                        tag = "storyHistoryRow",
+                    ) {
+                        for (line in describeStoryChange(change)) Text(line, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+    undo?.let { change ->
+        AlertDialog(
+            onDismissRequest = { undo = null },
+            title = { Text("Rückgängig machen?") },
+            text = {
+                Text(
+                    when {
+                        change.before == null -> "Die neue Geschichte „${change.after?.title}“ wird wieder entfernt."
+                        change.after == null -> "„${change.before.title}“ wird wiederhergestellt."
+                        else -> "„${change.before.title}“ bekommt wieder den Stand vor dieser Änderung."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { undo = null; onUndo(change) }, modifier = Modifier.testTag("confirmStoryUndo")) { Text("Rückgängig") }
+            },
+            dismissButton = { TextButton(onClick = { undo = null }) { Text("Abbrechen") } },
+        )
+    }
+}
+
+/** Was sich an einer Geschichte geändert hat, in kurzen Zeilen. */
+internal fun describeStoryChange(change: StoryChange): List<String> {
+    val before = change.before
+    val after = change.after
+    if (before == null) return listOf("Neue Geschichte: ${after?.answer?.label.orEmpty()}", after?.text.orEmpty().take(120))
+    if (after == null) return listOf("Gelöscht: ${before.answer.label}", before.text.take(120))
+    val lines = mutableListOf<String>()
+    fun diff(label: String, a: String, b: String) {
+        if (a != b) lines += "$label: „${a.take(80)}“ → „${b.take(80)}“"
+    }
+    diff("Stufe", before.level.label, after.level.label)
+    diff("Rätseltitel", before.teaser, after.teaser)
+    diff("Geschichte", before.text, after.text)
+    diff("Lösung", before.answer.label, after.answer.label)
+    diff("Weitere Stellen", before.alsoCorrect.joinToString("; ") { it.label }, after.alsoCorrect.joinToString("; ") { it.label })
+    diff("Bibelstelle", before.passage, after.passage)
+    diff("Tipps", before.tips.joinToString(" | "), after.tips.joinToString(" | "))
+    diff("Titel", before.title, after.title)
+    diff("Zusammenfassung", before.summary, after.summary)
+    if (before.imageBefore != after.imageBefore) lines += "Bild vorher geändert"
+    if (before.imageAfter != after.imageAfter) lines += "Bild nachher geändert"
+    return lines.ifEmpty { listOf("Keine inhaltliche Änderung") }
 }

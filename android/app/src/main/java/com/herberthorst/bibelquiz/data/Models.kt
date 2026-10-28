@@ -28,6 +28,10 @@ data class CatalogMeta(
     val books: List<String> = emptyList(),
     val questionCount: Int = 0,
     val generatedAt: String = "",
+    /** "AT", "NT" oder leer (alle Bücher); bestimmt die Buchauswahl im Editor. */
+    val testament: String = "",
+    /** Selbst in der App angelegte Kategorie (Fragen liegen als eigene Fragen vor). */
+    val custom: Boolean = false,
 )
 
 @Serializable
@@ -95,6 +99,8 @@ object QuizCategories {
 
     private fun labelFor(id: String, introText: String, type: String): String {
         if (id == ZAHLEN_ID) return "Zahlenfragen"
+        // Eigene Kategorien heißen so, wie sie angelegt wurden.
+        if (CatalogType.entries.none { it.type == type } && type.isNotBlank()) return type
         val intro = introText.trim().removeSuffix(":").trim()
         return intro.ifEmpty { type.ifEmpty { "Sonstige" } }
     }

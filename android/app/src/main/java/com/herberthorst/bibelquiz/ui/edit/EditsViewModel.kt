@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.herberthorst.bibelquiz.AppContainer
 import com.herberthorst.bibelquiz.data.CatalogMeta
+import com.herberthorst.bibelquiz.data.CatalogType
 import com.herberthorst.bibelquiz.data.EditMerge
 import com.herberthorst.bibelquiz.data.MergePlan
 import com.herberthorst.bibelquiz.data.Question
@@ -53,6 +54,11 @@ class EditsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Katalogliste neu lesen (eine leere neue Kategorie ändert die Fragen nicht). */
+    fun refreshCatalogs() {
+        viewModelScope.launch { _catalogs.value = withContext(Dispatchers.IO) { container.catalogs.listInstalled() } }
+    }
+
     fun consumeMessage() {
         _message.value = null
     }
@@ -90,6 +96,30 @@ class EditsViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }
         }
+    }
+
+    /**
+     * Legt eine eigene Kategorie an (leerer Katalog, Fragen kommen als eigene Fragen dazu).
+     * [testament] "AT", "NT" oder leer. [onCreated] bekommt die neue Katalog-Id.
+     */
+    fun createCatalog(name: String, style: CatalogType, testament: String, onCreated: (String) -> Unit = {}) {
+        val title = name.trim()
+        if (title.isEmpty()) return
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { container.catalogs.createCustom(title, style, testament) }
+            container.reload()
+            _catalogs.value = withContext(Dispatchers.IO) { container.catalogs.listInstalled() }
+            _message.value = "Kategorie „$title“ angelegt."
+            onCreated(id)
+        }
+    }
+
+    /** Löscht einen ganzen Katalog samt eigener Änderungen und Fragen darin. */
+    fun deleteCatalog(id: String) = update {
+        val meta = container.catalogs.listInstalled().firstOrNull { it.id == id } ?: return@update null
+        container.catalogs.remove(id)
+        repo.save(repo.load().filter { it.catalogId != id })
+        "„${meta.title}“ gelöscht."
     }
 
     /** Geänderte Frage zurück auf das Original bzw. eigene Frage löschen. */
@@ -138,6 +168,7 @@ class EditsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val text = withContext(Dispatchers.IO) { action() }
             container.reload()
+            _catalogs.value = withContext(Dispatchers.IO) { container.catalogs.listInstalled() }
             if (text != null) _message.value = text
         }
     }

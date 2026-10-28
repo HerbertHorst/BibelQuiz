@@ -13,8 +13,8 @@ android {
         applicationId = "com.herberthorst.bibelquiz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 115
-        versionName = "11.5"
+        versionCode = 116
+        versionName = "11.6"
     }
 
     buildTypes {

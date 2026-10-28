@@ -40,6 +40,7 @@ import com.herberthorst.bibelquiz.ui.games.TestamentScreen
 import com.herberthorst.bibelquiz.ui.menu.MenuScreen
 import com.herberthorst.bibelquiz.ui.quiz.QuizScreen
 import com.herberthorst.bibelquiz.ui.settings.SettingsScreen
+import com.herberthorst.bibelquiz.ui.edit.CatalogEditScreen
 import com.herberthorst.bibelquiz.ui.stories.StoryCatalogSection
 import com.herberthorst.bibelquiz.ui.stories.StoryEditsScreen
 import com.herberthorst.bibelquiz.ui.stories.StoryScreen
@@ -67,7 +68,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { MENU, QUIZ, SORT, TESTAMENT, STORIES, SETTINGS, EDITS, STORY_EDITS }
+/** Unterseiten, die über den Einstellungen liegen (Zurück führt dorthin). */
+private val SUB_SCREENS = setOf(Screen.EDITS, Screen.STORY_EDITS, Screen.CATALOG_EDIT)
+
+enum class Screen { MENU, QUIZ, SORT, TESTAMENT, STORIES, SETTINGS, EDITS, STORY_EDITS, CATALOG_EDIT }
 
 private fun Area.toScreen() = when (this) {
     Area.QUIZ -> Screen.QUIZ
@@ -101,6 +105,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
         mutableStateOf(listOf(Screen.MENU, container.store.lastArea.toScreen()))
     }
     val current = stack.last()
+    var editCatalogId by rememberSaveable { mutableStateOf("") }
 
     fun open(screen: Screen) {
         when (screen) {
@@ -111,7 +116,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
             else -> Unit
         }
         // Fragen bearbeiten liegt über den Einstellungen; Zurück führt dorthin.
-        stack = if (screen == Screen.EDITS || screen == Screen.STORY_EDITS) stack + screen else listOf(Screen.MENU, screen)
+        stack = if (screen in SUB_SCREENS) stack + screen else listOf(Screen.MENU, screen)
     }
 
     fun back() {
@@ -125,7 +130,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
             AnimatedContent(
                 targetState = current,
                 transitionSpec = {
-                    val forward = targetState != Screen.MENU && initialState != Screen.EDITS && initialState != Screen.STORY_EDITS
+                    val forward = targetState != Screen.MENU && initialState !in SUB_SCREENS
                     val enter = slideInHorizontally(tween(260)) { w -> if (forward) w / 5 else -w / 5 } + fadeIn(tween(260))
                     val exit = slideOutHorizontally(tween(200)) { w -> if (forward) -w / 5 else w / 5 } + fadeOut(tween(200))
                     enter togetherWith exit
@@ -166,6 +171,10 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                             storiesViewModel.resetProgress()
                         },
                         onOpenEdits = { open(Screen.EDITS) },
+                        onOpenCatalog = { id ->
+                            editCatalogId = id
+                            open(Screen.CATALOG_EDIT)
+                        },
                         storiesSection = { snackbar ->
                             StoryCatalogSection(storiesViewModel, snackbar, onOpenEditor = { open(Screen.STORY_EDITS) })
                         },
@@ -173,6 +182,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
                     )
                     Screen.EDITS -> EditsScreen(viewModel = editsViewModel, onBack = ::back)
                     Screen.STORY_EDITS -> StoryEditsScreen(viewModel = storiesViewModel, onBack = ::back)
+                    Screen.CATALOG_EDIT -> CatalogEditScreen(viewModel = editsViewModel, catalogId = editCatalogId, onBack = ::back)
                 }
             }
         }

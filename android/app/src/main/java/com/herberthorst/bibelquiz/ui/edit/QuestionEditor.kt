@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,9 @@ fun QuestionEditorDialog(
     onSave: (content: QuestionContent, catalogId: String, book: String) -> Unit,
     onRevert: () -> Unit,
     onDismiss: () -> Unit,
+    /** Öffnet „Neue Kategorie“; die angelegte Kategorie wird über [selectCatalog] gewählt. */
+    onNewCatalog: (() -> Unit)? = null,
+    selectCatalog: String? = null,
 ) {
     var question by remember { mutableStateOf(target.content.question) }
     var passage by remember { mutableStateOf(target.content.passage) }
@@ -88,6 +92,10 @@ fun QuestionEditorDialog(
             }
         }
     }
+    LaunchedEffect(selectCatalog) { if (selectCatalog != null) catalogId = selectCatalog }
+    val allowedBooks = books(catalogId)
+    // Buch passt nicht mehr zur gewählten Kategorie (z. B. AT-Buch in NT-Katalog): neu wählen.
+    LaunchedEffect(catalogId, allowedBooks) { if (target.isNew && book.isNotBlank() && book !in allowedBooks) book = "" }
     val content = QuestionContent(
         question = question,
         choices = choices.map { it.text },
@@ -137,11 +145,12 @@ fun QuestionEditorDialog(
                         options = catalogs.map { it.id to it.title },
                         onPick = { catalogId = it },
                         tag = "catalogPicker",
+                        extra = onNewCatalog?.let { "+ Neue Kategorie …" to it },
                     )
                     Picker(
                         label = "Buch",
                         value = book,
-                        options = books(catalogId).map { it to it },
+                        options = allowedBooks.map { it to it },
                         onPick = { book = it },
                         tag = "bookPicker",
                     )
@@ -237,7 +246,15 @@ private fun ChoiceRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Picker(label: String, value: String, options: List<Pair<String, String>>, onPick: (String) -> Unit, tag: String) {
+private fun Picker(
+    label: String,
+    value: String,
+    options: List<Pair<String, String>>,
+    onPick: (String) -> Unit,
+    tag: String,
+    /** Zusätzlicher Eintrag am Ende, z. B. „Neue Kategorie“. */
+    extra: Pair<String, () -> Unit>? = null,
+) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
@@ -252,13 +269,16 @@ private fun Picker(label: String, value: String, options: List<Pair<String, Stri
             for ((id, title) in options) {
                 DropdownMenuItem(text = { Text(title) }, onClick = { onPick(id); open = false })
             }
+            if (extra != null) {
+                DropdownMenuItem(
+                    text = { Text(extra.first, color = MaterialTheme.colorScheme.primary) },
+                    onClick = { open = false; extra.second() },
+                    modifier = Modifier.testTag("${tag}New"),
+                )
+            }
         }
     }
 }
-
-/** Bücher zur Auswahl: die des Katalogs zuerst, dann alle anderen Bibelbücher. */
-fun booksFor(catalogBooks: List<String>): List<String> =
-    (catalogBooks + BibleBooks.ORDER).distinct()
 
 /** Kurzansicht einer Frage (für Änderungsliste und Zusammenführen). */
 @Composable

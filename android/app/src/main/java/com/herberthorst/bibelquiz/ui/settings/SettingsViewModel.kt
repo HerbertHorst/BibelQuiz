@@ -26,10 +26,19 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /** Fragen und Bücher je Katalog, inklusive eigener Fragen. */
+    private val _counts = MutableStateFlow(emptyMap<String, Pair<Int, Int>>())
+    val counts: StateFlow<Map<String, Pair<Int, Int>>> = _counts.asStateFlow()
+
     init {
         viewModelScope.launch {
             container.questions.collect { refreshList() }
         }
+    }
+
+    /** Nach Änderungen in anderen Ansichten (z. B. Katalog gelöscht) die Liste neu lesen. */
+    fun refresh() {
+        viewModelScope.launch { refreshList() }
     }
 
     fun consumeMessage() {
@@ -59,10 +68,23 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun createCatalog(name: String, style: CatalogType, testament: String, onCreated: (String) -> Unit = {}) {
+        val title = name.trim()
+        if (title.isEmpty()) return
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { container.catalogs.createCustom(title, style, testament) }
+            container.reload()
+            refreshList()
+            _message.value = "Kategorie „$title“ angelegt."
+            onCreated(id)
+        }
+    }
+
     fun delete(meta: CatalogMeta) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { container.catalogs.remove(meta.id) }
             container.reload()
+            refreshList()
             _message.value = "„${meta.title}“ gelöscht."
         }
     }
@@ -89,5 +111,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         _catalogs.value = withContext(Dispatchers.IO) { container.catalogs.listInstalled() }
         val edits = withContext(Dispatchers.IO) { container.edits.load() }
         _editCount.value = edits.count { !it.added } to edits.count { it.added }
+        _counts.value = container.questions.value.orEmpty().groupBy { it.catalogId }
+            .mapValues { (_, qs) -> qs.size to qs.map { it.book }.distinct().size }
     }
 }

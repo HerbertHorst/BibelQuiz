@@ -294,4 +294,19 @@ class StoriesTest {
         current = xlsx(listOf(listOf("Geschichte", "Buch", "Kapitel"), listOf("A", "Jona", "1"), listOf("B", "Jona", "2")))
         assertEquals(1, repo.load().size)
     }
+
+    @Test
+    fun `history keeps images of earlier versions until it is cleared by an import`() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val repo = StoryRepository(dir) { bundled }
+        val stories = repo.load()
+        val old = stories.first()
+        val changed = old.copy(imageBefore = "neu.png")
+        val change = StoryChange(1, old, changed)
+        repo.saveStories(listOf(changed) + stories.drop(1), mapOf("neu.png" to StoryWorkbook.Image(byteArrayOf(1), "png")), listOf(change))
+        assertNotNull(repo.imageFile(old.imageBefore))
+        assertEquals(listOf(change), repo.history())
+        repo.importXlsx(bundled)
+        assertEquals(emptyList<StoryChange>(), repo.history())
+    }
 }

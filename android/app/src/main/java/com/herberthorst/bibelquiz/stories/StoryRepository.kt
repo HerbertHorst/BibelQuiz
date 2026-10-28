@@ -1,5 +1,6 @@
 package com.herberthorst.bibelquiz.stories
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -18,6 +19,9 @@ class StoryRepository(baseDir: File, private val bundledXlsx: () -> ByteArray) {
     private val dataFile = File(dir, "stories.json")
     /** Bis 11.3: die zuletzt geladene Excel-Datei (nur noch zum Erkennen alter Stände). */
     private val sourceFile = File(dir, "source.xlsx")
+    /** Verlauf der Änderungen aus dem Editor (neueste zuletzt). */
+    private val historyFile = File(dir, "history.json")
+    private val historySerializer = ListSerializer(StoryChange.serializer())
     /** Prüfsumme der mitgelieferten Datei, solange weder eigene Datei noch eigene Änderungen da sind. */
     private val bundledMarker = File(dir, "bundled.txt")
     private val json = Json { ignoreUnknownKeys = true }
@@ -52,22 +56,35 @@ class StoryRepository(baseDir: File, private val bundledXlsx: () -> ByteArray) {
         for ((name, image) in result.images) File(imageDir, name).writeBytes(image.bytes)
         dataFile.writeText(json.encodeToString(serializer, result.stories))
         sourceFile.delete()
+        historyFile.delete()
         if (bundled) bundledMarker.writeText(bytes.contentHashCode().toString()) else bundledMarker.delete()
         return result
     }
 
     /** Speichert den Stand aus dem Editor; nicht mehr benutzte Bilder werden entfernt. */
-    fun saveStories(stories: List<Story>, newImages: Map<String, StoryWorkbook.Image>) {
+    fun saveStories(
+        stories: List<Story>,
+        newImages: Map<String, StoryWorkbook.Image>,
+        history: List<StoryChange> = history(),
+    ) {
         dir.mkdirs()
         imageDir.mkdirs()
         for ((name, image) in newImages) File(imageDir, name).writeBytes(image.bytes)
         dataFile.writeText(json.encodeToString(serializer, stories))
-        val used = stories.flatMap { listOfNotNull(it.imageBefore, it.imageAfter) }.toSet()
+        val kept = history.takeLast(MAX_HISTORY)
+        historyFile.writeText(json.encodeToString(historySerializer, kept))
+        // Bilder bleiben, solange eine Geschichte oder ein Verlaufseintrag sie braucht (für Rückgängig).
+        val used = (stories + kept.flatMap { listOfNotNull(it.before, it.after) })
+            .flatMap { listOfNotNull(it.imageBefore, it.imageAfter) }.toSet()
         imageDir.listFiles()?.filter { it.name !in used }?.forEach { it.delete() }
         // Eigene Änderungen: ein App-Update überschreibt sie nicht mehr.
         bundledMarker.delete()
         sourceFile.delete()
     }
+
+    fun history(): List<StoryChange> =
+        if (historyFile.exists()) runCatching { json.decodeFromString(historySerializer, historyFile.readText()) }.getOrDefault(emptyList())
+        else emptyList()
 
     /** Der aktuelle Stand als Excel-Datei (mit Bildern), wieder einlesbar über [importXlsx]. */
     fun exportXlsx(): ByteArray = StoryWorkbookWriter.write(load()) { name -> imageFile(name)?.let { file ->
@@ -77,5 +94,12 @@ class StoryRepository(baseDir: File, private val bundledXlsx: () -> ByteArray) {
     private companion object {
         /** Prüfsumme der Standard-Datei aus Version 11.1 (damals ohne Markierung gespeichert). */
         const val BUNDLED_11_1 = -1452123105
+        const val MAX_HISTORY = 100
     }
+}
+
+/** Eine Änderung aus dem Editor: vorher null = neu angelegt, nachher null = gelöscht. */
+@Serializable
+data class StoryChange(val at: Long, val before: Story?, val after: Story?) {
+    val id: String get() = (after ?: before)?.id.orEmpty()
 }

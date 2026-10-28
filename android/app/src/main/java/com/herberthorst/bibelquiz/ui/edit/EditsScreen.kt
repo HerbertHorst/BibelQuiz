@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.herberthorst.bibelquiz.data.CatalogBooks
 import com.herberthorst.bibelquiz.data.MergePlan
 import com.herberthorst.bibelquiz.data.Question
 import com.herberthorst.bibelquiz.data.QuestionEdit
@@ -70,11 +71,15 @@ fun QuestionEditorHost(viewModel: EditsViewModel, target: EditorTarget, onClose:
     val catalogs by viewModel.catalogs.collectAsStateWithLifecycle()
     val questions by viewModel.questions.collectAsStateWithLifecycle()
     val edits by viewModel.edits.collectAsStateWithLifecycle()
+    var newCatalog by remember { mutableStateOf(false) }
+    var created by remember { mutableStateOf<String?>(null) }
     val q = target.question
     QuestionEditorDialog(
         target = target,
         catalogs = catalogs,
-        books = { id -> booksFor(questions.orEmpty().filter { it.catalogId == id }.map { it.book }.distinct()) },
+        books = { id ->
+            CatalogBooks.allowed(catalogs.firstOrNull { it.id == id }, questions.orEmpty().filter { it.catalogId == id }.map { it.book })
+        },
         canRevert = q != null && edits.any { it.id == q.key },
         onSave = { content, catalogId, book ->
             viewModel.save(target, content, catalogId, book)
@@ -85,7 +90,18 @@ fun QuestionEditorHost(viewModel: EditsViewModel, target: EditorTarget, onClose:
             onClose()
         },
         onDismiss = onClose,
+        onNewCatalog = { newCatalog = true },
+        selectCatalog = created,
     )
+    if (newCatalog) {
+        NewCatalogDialog(
+            onCreate = { name, style, testament ->
+                newCatalog = false
+                viewModel.createCatalog(name, style, testament) { created = it }
+            },
+            onDismiss = { newCatalog = false },
+        )
+    }
 }
 
 /**
@@ -211,7 +227,7 @@ private fun EmptyHint(text: String) {
 }
 
 @Composable
-private fun QuestionRow(q: Question, onClick: () -> Unit) {
+internal fun QuestionRow(q: Question, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -283,7 +299,7 @@ fun describeChanges(before: com.herberthorst.bibelquiz.data.QuestionContent, aft
     return lines.ifEmpty { listOf("Keine inhaltliche Änderung") }
 }
 
-private fun formatDate(millis: Long): String =
+internal fun formatDate(millis: Long): String =
     if (millis <= 0) "" else DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale.GERMANY).format(Date(millis))
 
 /** Schickt die Änderungen als Datei über das Teilen-Menü (Messenger, E-Mail …). */

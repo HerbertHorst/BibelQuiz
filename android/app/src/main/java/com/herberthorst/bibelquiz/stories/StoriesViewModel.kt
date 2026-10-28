@@ -89,6 +89,10 @@ class StoriesViewModel(
     )
     val state: StateFlow<StoriesUiState> = _state.asStateFlow()
 
+    /** Verlauf der Änderungen aus dem Editor, neueste zuletzt. */
+    private val _history = MutableStateFlow(emptyList<StoryChange>())
+    val history: StateFlow<List<StoryChange>> = _history.asStateFlow()
+
     private var order: List<String> = emptyList()
     /** Änderungen nacheinander auf die Platte schreiben. */
     private val saveLock = Mutex()
@@ -96,6 +100,7 @@ class StoriesViewModel(
     init {
         viewModelScope.launch {
             val stories = withContext(Dispatchers.IO) { repository.load() }
+            _history.value = withContext(Dispatchers.IO) { repository.history() }
             restore(stories)
         }
     }
@@ -274,22 +279,50 @@ class StoriesViewModel(
             images[name] = imageAfter
             saved = saved.copy(imageAfter = name)
         }
-        updateStories(images) { list ->
+        val before = _state.value.stories.firstOrNull { it.id == saved.id }
+        if (before == saved && images.isEmpty()) return
+        updateStories(images, StoryChange(System.currentTimeMillis(), before, saved)) { list ->
             val index = list.indexOfFirst { it.id == saved.id }
             if (index >= 0) list.toMutableList().apply { set(index, saved) } else list + saved
         }
     }
 
-    fun deleteStory(id: String) = updateStories(emptyMap()) { list -> list.filter { it.id != id } }
+    fun deleteStory(id: String) {
+        val before = _state.value.stories.firstOrNull { it.id == id } ?: return
+        updateStories(emptyMap(), StoryChange(System.currentTimeMillis(), before, null)) { list -> list.filter { it.id != id } }
+    }
 
-    private fun updateStories(images: Map<String, StoryWorkbook.Image>, change: (List<Story>) -> List<Story>) {
+    /** Macht eine Änderung aus dem Verlauf rückgängig und entfernt sie aus dem Verlauf. */
+    fun undo(change: StoryChange) {
+        val history = _history.value
+        if (change !in history) return
+        updateStories(emptyMap(), history = history - change) { list ->
+            val before = change.before
+            val index = list.indexOfFirst { it.id == change.id }
+            when {
+                before == null -> list.filter { it.id != change.id }
+                index >= 0 -> list.toMutableList().apply { set(index, before) }
+                else -> list + before
+            }
+        }
+        _state.update { it.copy(message = "Änderung rückgängig gemacht.") }
+    }
+
+    private fun updateStories(
+        images: Map<String, StoryWorkbook.Image>,
+        record: StoryChange? = null,
+        history: List<StoryChange> = _history.value + listOfNotNull(record),
+        change: (List<Story>) -> List<Story>,
+    ) {
+        _history.value = history.takeLast(100)
+        val kept = _history.value
         val stories = change(_state.value.stories)
         _state.update { s ->
             val current = s.current?.let { c -> stories.firstOrNull { it.id == c.id } }
             s.copy(stories = stories, current = current)
         }
         if (_state.value.current == null) moveTo(null)
-        viewModelScope.launch(Dispatchers.IO) { saveLock.withLock { repository.saveStories(stories, images) } }
+        viewModelScope.launch(Dispatchers.IO) { saveLock.withLock { repository.saveStories(stories, images, kept) } }
     }
 
     fun importXlsx(bytes: ByteArray) = replaceStories { repository.importXlsx(bytes) }
@@ -311,6 +344,7 @@ class StoriesViewModel(
                 return@launch
             }
             store.storySession = null
+            _history.value = emptyList()
             restore(imported.stories)
             var text = "${imported.stories.size} Geschichten geladen."
             if (imported.problems.isNotEmpty()) {

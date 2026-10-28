@@ -10,6 +10,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,6 +38,7 @@ import com.herberthorst.bibelquiz.quiz.QuizFilter
 import androidx.compose.ui.test.performTextReplacement
 import com.herberthorst.bibelquiz.ui.edit.EditsViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import com.herberthorst.bibelquiz.stories.BookRef
 import com.herberthorst.bibelquiz.stories.GuessPart
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
@@ -517,13 +521,101 @@ class ScreenshotTest {
         compose.onNodeWithTag("storyBookPicker").performClick()
         compose.onNodeWithText("Jona").performScrollTo().performClick()
         compose.onNodeWithTag("chapterField").performTextReplacement("1")
+        // Zweite richtige Bibelstelle: Buch aus der Liste, Kapitel als Zahl.
+        compose.onNodeWithTag("addAlso").performScrollTo().performClick()
+        compose.onNodeWithTag("alsoBook0").performScrollTo().performClick()
+        compose.onNodeWithText("Markus").performScrollTo().performClick()
+        compose.onNodeWithTag("alsoChapter0").performTextReplacement("4")
         compose.onNodeWithTag("titleField").performScrollTo().performTextReplacement("Jona im Sturm")
+        compose.onNodeWithTag("alsoBook0").performScrollTo()
         shot("47_neue_geschichte")
         compose.onNodeWithTag("saveStory").performClick()
         compose.waitForIdle()
         val added = vm.state.value.stories.last()
         assertEquals("Jona im Sturm", added.title)
         assertEquals(BookRef("Jona", listOf(1)), added.answer)
+        assertEquals(listOf(BookRef("Markus", listOf(4))), added.alsoCorrect)
+
+        // Verlauf: beide Änderungen sichtbar, die neue Geschichte lässt sich wieder entfernen.
+        compose.onNodeWithTag("storyHistory").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyHistoryRow"), 5_000)
+        assertEquals(2, vm.history.value.size)
+        shot("48_geschichten_verlauf")
+        compose.onAllNodesWithText("Wieder entfernen")[0].performClick()
+        compose.onNodeWithTag("confirmStoryUndo").performClick()
+        compose.waitForIdle()
+        assertTrue(vm.state.value.stories.none { it.title == "Jona im Sturm" })
+        assertEquals(1, vm.history.value.size)
+    }
+
+    @Test
+    fun catalogEditing() {
+        val scenario = start()
+        waitForQuestion()
+        scenario.back()
+        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
+        compose.onNodeWithTag("catalog_zitate-nt").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("searchCatalog"), 5_000)
+        shot("49_katalog_bearbeiten")
+
+        // Neue Frage im NT-Katalog: nur Bücher des Neuen Testaments.
+        compose.onNodeWithTag("addCatalogQuestion").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("questionField"), 5_000)
+        compose.onNodeWithTag("bookPicker").performClick()
+        compose.onAllNodesWithText("Matthäus").onLast().assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Ruth").fetchSemanticsNodes().size)
+        shot("50_neue_frage_nur_nt")
+        compose.onAllNodesWithText("Markus").onLast().performClick()
+        compose.onNodeWithTag("questionField").performTextReplacement("Wer sagte: Steh auf, nimm dein Bett?")
+        listOf("Jesus", "Petrus", "Johannes", "Jakobus").forEachIndexed { i, t -> compose.onNodeWithTag("choice$i").performScrollTo().performTextReplacement(t) }
+        compose.onNodeWithTag("saveQuestion").performClick()
+        settle { app.container.edits.load().size == 1 }
+
+        // Verlauf des Katalogs: eigene Frage wieder löschen.
+        idle(300)
+        compose.onNodeWithTag("catalogHistory").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("historyRow"), 5_000)
+        shot("51_katalog_verlauf")
+        compose.onNodeWithText("Frage löschen").performClick()
+        compose.onNodeWithTag("confirmUndo").performClick()
+        settle { app.container.edits.load().isEmpty() }
+        compose.onNodeWithContentDescription("Schließen").performClick()
+
+        // Ganzen Katalog löschen, mit Sicherheitsfrage.
+        compose.onNodeWithTag("deleteCatalog").performClick()
+        shot("52_katalog_loeschen")
+        compose.onNodeWithTag("confirmDeleteCatalog").performClick()
+        settle { app.container.catalogs.listInstalled().none { it.id == "zitate-nt" } }
+    }
+
+    @Test
+    fun newCategory() {
+        val scenario = start()
+        waitForQuestion()
+        scenario.back()
+        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
+        compose.onNodeWithTag("newCatalog").performScrollTo().performClick()
+        compose.onNodeWithTag("newCatalogName").performTextInput("Gleichnisse")
+        compose.onNodeWithTag("newCatalogTestament_NT").performClick()
+        shot("53_neue_kategorie")
+        compose.onNodeWithTag("createCatalog").performClick()
+        settle { app.container.catalogs.listInstalled().any { it.custom } }
+        idle(500)
+        compose.waitUntilAtLeastOneExists(hasTestTag("addCatalogQuestion"), 5_000)
+        val meta = app.container.catalogs.listInstalled().single { it.custom }
+        assertEquals("NT", meta.testament)
+        compose.onNodeWithTag("addCatalogQuestion").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("questionField"), 5_000)
+        compose.onNodeWithTag("bookPicker").performClick()
+        compose.onNodeWithText("Lukas").performClick()
+        compose.onNodeWithTag("questionField").performTextReplacement("Wie viele Schafe hatte der Hirte?")
+        listOf("100", "99", "10", "12").forEachIndexed { i, t -> compose.onNodeWithTag("choice$i").performScrollTo().performTextReplacement(t) }
+        compose.onNodeWithTag("saveQuestion").performClick()
+        settle { app.container.questions.value!!.any { it.catalogId == meta.id } }
+        val categories = com.herberthorst.bibelquiz.data.QuizCategories.fromQuestions(app.container.questions.value!!)
+        assertTrue(categories.any { it.label == "Gleichnisse" })
+        idle(300)
+        shot("54_eigene_kategorie")
     }
 
     @Test

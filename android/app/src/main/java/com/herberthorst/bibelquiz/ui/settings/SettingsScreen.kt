@@ -6,6 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import com.herberthorst.bibelquiz.ui.edit.NewCatalogDialog
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,6 +79,7 @@ import com.herberthorst.bibelquiz.ui.components.AppTopBar
 
 private data class PickedFile(val name: String, val bytes: ByteArray)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -91,6 +96,8 @@ fun SettingsScreen(
     onProgressReset: () -> Unit,
     onOpenEdits: () -> Unit,
     onBack: () -> Unit,
+    /** Bearbeiten-Ansicht eines Fragenkatalogs öffnen. */
+    onOpenCatalog: (String) -> Unit = {},
     /** Karte „Rätsel-Geschichten“ (Excel laden/speichern, Editor). */
     storiesSection: (@Composable (SnackbarHostState) -> Unit)? = null,
 ) {
@@ -103,6 +110,9 @@ fun SettingsScreen(
     var picked by remember { mutableStateOf<PickedFile?>(null) }
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
     var excelHelp by remember { mutableStateOf(false) }
+    var newCatalog by remember { mutableStateOf(false) }
+    val counts by viewModel.counts.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refresh() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -207,18 +217,22 @@ fun SettingsScreen(
                 }
                 catalogs.forEachIndexed { i, meta ->
                     if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    val (count, books) = counts[meta.id] ?: (meta.questionCount to meta.books.size)
                     ListItem(
                         headlineContent = { Text(meta.title) },
-                        supportingContent = { Text("${meta.type} · ${meta.books.size} Bücher · ${meta.questionCount} Fragen") },
-                        trailingContent = {
-                            IconButton(onClick = { confirm = ConfirmAction.DeleteCatalog(meta) }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Löschen")
-                            }
+                        supportingContent = {
+                            Text("${if (meta.custom) "Eigene Kategorie" else meta.type} · $books Bücher · $count Fragen")
                         },
+                        trailingContent = { Icon(Icons.Rounded.ChevronRight, contentDescription = "Bearbeiten") },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                        modifier = Modifier.clickable { onOpenCatalog(meta.id) }.testTag("catalog_${meta.id}"),
                     )
                 }
-                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Button(onClick = { picker.launch(arrayOf("*/*")) }) {
                         Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -228,6 +242,11 @@ fun SettingsScreen(
                         Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Standard")
+                    }
+                    OutlinedButton(onClick = { newCatalog = true }, modifier = Modifier.testTag("newCatalog")) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Neue Kategorie")
                     }
                 }
                 TextButton(
@@ -313,6 +332,15 @@ fun SettingsScreen(
         )
     }
 
+    if (newCatalog) {
+        NewCatalogDialog(
+            onCreate = { name, style, testament ->
+                newCatalog = false
+                viewModel.createCatalog(name, style, testament) { onOpenCatalog(it) }
+            },
+            onDismiss = { newCatalog = false },
+        )
+    }
     if (excelHelp) ExcelHelpDialog(onDismiss = { excelHelp = false })
 
     confirm?.let { action ->

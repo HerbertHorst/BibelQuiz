@@ -53,6 +53,18 @@ class CatalogRepository(
         writeIndex(index)
     }
 
+    /** Legt eine eigene, leere Kategorie an und gibt ihre Id zurück. [testament]: "AT", "NT" oder leer. */
+    fun createCustom(title: String, style: CatalogType, testament: String): String {
+        val used = listInstalled().map { it.id }.toSet()
+        val base = "eigene-" + CatalogImport.slugify(title)
+        val id = if (base !in used) base else generateSequence(2) { it + 1 }.map { "$base-$it" }.first { it !in used }
+        addOrReplace(
+            CatalogMeta(id = id, title = title, type = title, introText = style.introText, category = title, testament = testament, custom = true),
+            emptyMap(),
+        )
+        return id
+    }
+
     fun remove(id: String) {
         dataFile(id).delete()
         writeIndex(listInstalled().filter { it.id != id })
