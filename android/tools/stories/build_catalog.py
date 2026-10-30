@@ -38,6 +38,7 @@ COLUMNS = [
     ("Bild nachher", 28),
     ("Auflösung", 26),
     ("Zusammenfassung", 60),
+    ("Stichwörter", 48),
 ]
 IMG_W, IMG_H = 192, 120  # Anzeigegröße in Excel (Pixel)
 
@@ -60,6 +61,8 @@ HELP = [
     ("   Es zählt das Bild, dessen linke obere Ecke in der Zelle liegt. Auch „In Zelle platzieren“ (neuere Excel-Versionen) funktioniert.", False),
     ("Auflösung – Titel der Geschichte nach dem Erraten, z. B. „David und Goliath“.", False),
     ("Zusammenfassung – kurze Erklärung, was passiert ist.", False),
+    ("Stichwörter – zum Erraten per Beschreibung. Ein Stichwort pro Zeile (oder mit Semikolon getrennt), Umschreibungen in Klammern mit Komma, ein Stern markiert ein Kernwort (zählt doppelt), z. B. „Turm* (Turmbau, Hochhaus)“. Erkannt ist die Geschichte ab 3 Punkten. Leer = Hauptwörter aus Auflösung und Zusammenfassung.", False),
+    ("   Leere Stichwörter ergänzt die GitHub-Pipeline beim nächsten Bauen der App automatisch (siehe README).", False),
     ("", False),
     ("In die App laden", True),
     ("Rätsel-Geschichten öffnen → oben rechts ⋮ → „Geschichten aus Excel laden“ und diese Datei wählen.", False),
@@ -95,6 +98,7 @@ def main():
     # Kapitel-Spalte als Text, damit Excel aus "1-2" kein Datum macht (auch in neuen Zeilen).
     ws.column_dimensions[get_column_letter([n for n, _ in COLUMNS].index("Kapitel") + 1)].number_format = "@"
 
+    keywords = json.loads((HERE / "keywords.json").read_text(encoding="utf-8"))
     index = {name: i + 1 for i, (name, _) in enumerate(COLUMNS)}
     wrap = Alignment(wrap_text=True, vertical="top")
     for r, s in enumerate(stories, start=2):
@@ -109,6 +113,7 @@ def main():
             "Bibelstelle": s["passage"],
             "Auflösung": s["title"],
             "Zusammenfassung": s["summary"],
+            "Stichwörter": keywords.get(s["id"], ""),
         }
         for i, tip in enumerate(s["tips"][:3], start=1):
             values[f"Tipp {i}"] = tip

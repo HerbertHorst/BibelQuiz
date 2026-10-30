@@ -15,6 +15,7 @@ object StoryWorkbookWriter {
         "Nr" to 5, "Stufe" to 8, "Rätseltitel" to 22, "Geschichte" to 60, "Buch" to 14, "Kapitel" to 9,
         "Auch richtig" to 22, "Bibelstelle" to 22, "Tipp 1" to 32, "Tipp 2" to 32, "Tipp 3" to 32,
         "Bild vorher" to 28, "Bild nachher" to 28, "Auflösung" to 26, "Zusammenfassung" to 60,
+        "Stichwörter" to 48,
     )
 
     private val HELP = listOf(
@@ -26,6 +27,7 @@ object StoryWorkbookWriter {
         "Tipp 1, Tipp 2, … – eigene Tipps in Aufdeck-Reihenfolge; weitere Spalten Tipp 4, Tipp 5 … sind möglich." to false,
         "Bild vorher / Bild nachher – Bild in die Zelle einfügen; es zählt das Bild, dessen linke obere Ecke in der Zelle liegt." to false,
         "Auflösung – Titel nach dem Erraten. Zusammenfassung – was passiert ist." to false,
+        "Stichwörter – zum Erraten per Beschreibung. Ein Stichwort pro Zeile (oder mit Semikolon getrennt), Umschreibungen in Klammern mit Komma, ein Stern markiert ein Kernwort (zählt doppelt), z. B. „Turm* (Turmbau, Hochhaus)“. Erkannt ist die Geschichte ab ${StoryMatcher.RECOGNIZED_POINTS} Punkten. Leer = Hauptwörter aus Auflösung und Zusammenfassung." to false,
         "In die App laden: Einstellungen → Rätsel-Geschichten → Excel laden." to false,
     )
 
@@ -58,6 +60,7 @@ object StoryWorkbookWriter {
                 "Bibelstelle" to story.passage,
                 "Auflösung" to story.title,
                 "Zusammenfassung" to story.summary,
+                "Stichwörter" to KeywordFormat.format(story.keywords),
             )
             story.tips.forEachIndexed { i, tip -> values["Tipp ${i + 1}"] = tip }
             val cells = values.mapNotNull { (name, value) -> col[name]?.let { c -> c to cell(c, r, value, style = if (name == "Kapitel") 3 else 2) } }

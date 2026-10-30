@@ -133,6 +133,9 @@ object BookNames {
         return null
     }
 
+    /** Nur ein voller Name oder eine bekannte Abkürzung, kein angefangener Name ("Jakob" ist nicht Jakobus). */
+    fun findExact(text: String): String? = keys(normalizeNumber(text)).firstNotNullOfOrNull { lookup[it] }
+
     /** Bücher, die ohne Nummer gleich heißen, z. B. "Mose" -> 1.–5. Mose (für einen Hinweis). */
     fun ambiguous(text: String): List<String> {
         val keys = keys(normalizeNumber(text)).filter { k -> k.count { it.isLetter() } >= 3 }

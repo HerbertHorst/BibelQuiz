@@ -148,9 +148,9 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
             AppTopBar(
                 title = "Rätsel-Geschichten",
                 subtitle = when {
-                    state.playable.isEmpty() -> "Finde Buch und Kapitel"
+                    state.playable.isEmpty() -> "Beschreibe die Geschichte"
                     showScores || !playing -> "${state.solvedCount} von ${state.playable.size} erraten" + if (gaveUp > 0) " · $gaveUp aufgelöst" else ""
-                    else -> "Finde Buch und Kapitel"
+                    else -> "Beschreiben oder Stelle finden"
                 },
                 onBack = { if (playing) viewModel.showOverview() else onMenu() },
             ) {
@@ -166,7 +166,7 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
             when {
                 !playing -> Unit
                 state.finished -> NextButton(viewModel::next)
-                else -> GuessBar(state = state, onGuess = viewModel::guess)
+                else -> GuessBar(state = state, onGuess = viewModel::submit, onDescribe = viewModel::describe)
             }
         },
     ) { padding ->
@@ -267,8 +267,15 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, que
                 questionSize = questionSize,
             )
             if (state.finished) {
-                SolutionCard(story, solved = state.solved)
+                SolutionCard(story, solved = state.solved, byDescription = state.solved && state.lastGuess?.solved != true)
+                if (state.keywords.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Stichwörter", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        KeywordChips(state.keywords, state.found, revealAll = true)
+                    }
+                }
             } else {
+                KeywordPanel(state)
                 GuessHistory(state)
                 TipList(state.visibleTips)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -284,10 +291,19 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, que
                             maxLines = 1,
                         )
                     }
-                    OutlinedButton(onClick = { confirmGiveUp = true }, modifier = Modifier.testTag("giveUpButton")) {
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Auflösen")
+                    if (state.recognized) {
+                        // Erkannt: Auflösen zählt als gelöst, ohne Nachfrage.
+                        Button(onClick = viewModel::giveUp, modifier = Modifier.testTag("giveUpButton")) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Auflösen")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { confirmGiveUp = true }, modifier = Modifier.testTag("giveUpButton")) {
+                            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Auflösen")
+                        }
                     }
                 }
             }
@@ -358,7 +374,7 @@ private fun StoryImage(file: File?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SolutionCard(story: Story, solved: Boolean) {
+private fun SolutionCard(story: Story, solved: Boolean, byDescription: Boolean = false) {
     val colors = LocalQuizColors.current
     val context = LocalContext.current
     Surface(
@@ -371,7 +387,14 @@ private fun SolutionCard(story: Story, solved: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (solved) Icons.Rounded.EmojiEvents else Icons.Rounded.Visibility, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (solved) "Richtig erraten!" else "Auflösung", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        solved && byDescription -> "Richtig erkannt!"
+                        solved -> "Richtig erraten!"
+                        else -> "Auflösung"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -553,7 +576,7 @@ private fun TipList(tips: List<String>) {
 /** Eingabe unten über der Tastatur: Vorschläge, Textfeld, Prüfen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
+private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?, onDescribe: (String) -> Unit) {
     var input by rememberSaveable(state.current?.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val focus = LocalFocusManager.current
     var chapter by rememberSaveable(state.current?.id) { mutableStateOf("") }
@@ -561,8 +584,10 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
     var freeInput by rememberSaveable(state.current?.id) { mutableStateOf(false) }
     val foundBook = state.guesses.lastOrNull { it.bookPart == GuessPart.CORRECT }?.book
     fun submit() {
-        val result = onGuess(input.text) ?: return
+        if (input.text.isBlank()) return
+        val result = onGuess(input.text)
         input = TextFieldValue("")
+        if (result == null) return
         if (result.bookPart == GuessPart.CORRECT) freeInput = false
         if (result.solved) focus.clearFocus()
     }
@@ -593,7 +618,11 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Ergebnis direkt über dem Eingabefeld, damit es auch bei offener Tastatur zu sehen ist.
-            if (foundBook != null && !freeInput) ChapterFeedback(state) else GuessFeedback(state)
+            when {
+                state.lastDescription != null -> DescriptionFeedback(state)
+                foundBook != null && !freeInput -> ChapterFeedback(state)
+                else -> GuessFeedback(state)
+            }
             if (suggestions.isNotEmpty() && (foundBook == null || freeInput)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (book in suggestions) {
@@ -623,11 +652,11 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = input,
-                        onValueChange = { input = it },
+                        onValueChange = { input = it; onDescribe(it.text) },
                         singleLine = true,
-                        label = { Text("Buch und Kapitel") },
-                        placeholder = { Text("z. B. Jona 2") },
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        label = { Text("Beschreiben oder Buch und Kapitel") },
+                        placeholder = { Text("z. B. Turm, Sprachen … oder Jona 2") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                         modifier = Modifier.weight(1f).testTag("guessInput"),
                     )
@@ -723,6 +752,75 @@ private fun ChapterInput(book: String, chapter: String, onChapter: (String) -> U
         )
         Spacer(Modifier.width(10.dp))
         CheckButton(enabled = chapter.isNotBlank(), onClick = onSubmit)
+    }
+}
+
+/** Stichwörter zur Geschichte: graue „?“-Felder, die beim Beschreiben grün werden. */
+@Composable
+private fun KeywordPanel(state: StoriesUiState) {
+    if (state.keywords.isEmpty()) return
+    val colors = LocalQuizColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("keywordPanel")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Stichwörter", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${state.found.size} von ${state.keywords.size}",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (state.found.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else colors.correct,
+                modifier = Modifier.testTag("keywordCount"),
+            )
+        }
+        KeywordChips(state.keywords, state.found, revealAll = false)
+        AnimatedVisibility(visible = state.recognized, enter = expandVertically() + fadeIn()) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.correctContainer,
+                contentColor = colors.onCorrectContainer,
+                border = BorderStroke(1.5.dp, colors.correct),
+                modifier = Modifier.fillMaxWidth().testTag("recognized"),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = colors.correct, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text("Geschichte erkannt!", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Tippe auf „Auflösen“, wenn du dir sicher bist. Die Bibelstelle kannst du auch noch eingeben.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Rückmeldung zu einer abgeschickten Beschreibung, direkt über dem Eingabefeld. */
+@Composable
+private fun DescriptionFeedback(state: StoriesUiState) {
+    val last = state.lastDescription ?: return
+    val colors = LocalQuizColors.current
+    val hit = last.hits.isNotEmpty()
+    // Treffer werden schon beim Tippen grün, daher hier alle Treffer der Eingabe zeigen.
+    val text = if (hit) "Getroffen: ${last.hits.joinToString(", ")}" else "Kein Stichwort getroffen. Beschreib es mit anderen Worten."
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("descriptionResult")) {
+        Icon(
+            if (hit) Icons.Rounded.Check else Icons.Rounded.Lightbulb,
+            contentDescription = null,
+            tint = if (hit) colors.correct else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (hit) colors.correct else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("feedbackText"),
+        )
     }
 }
 

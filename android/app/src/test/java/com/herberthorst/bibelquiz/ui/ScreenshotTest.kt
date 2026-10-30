@@ -494,6 +494,34 @@ class ScreenshotTest {
     }
 
     @Test
+    fun storyDescribed() {
+        val scenario = start(Area.STORIES, seed = 7)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
+        val index = storiesVm(scenario).state.value.playable.indexOfFirst { it.title == "Der Turmbau zu Babel" }
+        openTile(scenario, index)
+        compose.onNodeWithTag("keywordPanel").assertExists()
+
+        // Beschreiben statt Bibelstelle: ein Stichwort reicht noch nicht.
+        guess("die Menschen bauen einen riesigen Turm")
+        val vm = storiesVm(scenario)
+        check(vm.state.value.found.isNotEmpty() && !vm.state.value.recognized)
+        compose.onNodeWithTag("descriptionResult").assertExists()
+        compose.onNodeWithTag("keywordPanel").performScrollTo()
+        shot("55_raetsel_beschreiben")
+
+        guess("dann versteht keiner mehr die Sprache des anderen")
+        check(vm.state.value.recognized)
+        compose.onNodeWithTag("recognized").performScrollTo()
+        shot("56_raetsel_erkannt")
+
+        // Erkannt: „Auflösen“ ohne Nachfrage, die Geschichte zählt als gelöst.
+        compose.onNodeWithTag("giveUpButton").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
+        check(vm.state.value.solved)
+        shot("57_raetsel_erkannt_aufgeloest")
+    }
+
+    @Test
     fun storyEditor() {
         val scenario = start(Area.STORIES, seed = 5)
         compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
@@ -509,6 +537,12 @@ class ScreenshotTest {
         compose.onNodeWithTag("storyRow_${first.id}").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("textField"), 5_000)
         shot("46_geschichte_bearbeiten")
+        // Stichwörter direkt im Editor ausprobieren.
+        compose.onNodeWithTag("keywordTryField").performScrollTo().performTextInput(first.summary.take(80))
+        compose.onNodeWithTag("keywordTryResult").performScrollTo()
+        shot("58_stichwoerter_ausprobieren")
+        compose.onNodeWithTag("keywordTryField").performTextClearance()
+        compose.onNodeWithTag("teaserField").performScrollTo()
         compose.onNodeWithTag("teaserField").performTextReplacement("Neuer Rätseltitel")
         compose.onNodeWithTag("saveStory").performClick()
         compose.waitForIdle()

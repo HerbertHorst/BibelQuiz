@@ -74,6 +74,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.herberthorst.bibelquiz.data.BibleBooks
 import com.herberthorst.bibelquiz.stories.BookNames
 import com.herberthorst.bibelquiz.stories.BookRef
+import com.herberthorst.bibelquiz.stories.KeywordFormat
+import com.herberthorst.bibelquiz.stories.StoryMatcher
+import com.herberthorst.bibelquiz.ui.theme.LocalQuizColors
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.Story
 import com.herberthorst.bibelquiz.stories.StoryChange
@@ -248,6 +251,8 @@ fun StoryEditorDialog(
     var passage by remember { mutableStateOf(story?.passage.orEmpty()) }
     var title by remember { mutableStateOf(story?.title.orEmpty()) }
     var summary by remember { mutableStateOf(story?.summary.orEmpty()) }
+    var keywordText by remember { mutableStateOf(KeywordFormat.format(story?.keywords.orEmpty())) }
+    var tryText by remember { mutableStateOf("") }
     var before by remember { mutableStateOf<ImageDraft?>(story?.imageBefore?.let { ImageDraft.Existing(it) }) }
     var after by remember { mutableStateOf<ImageDraft?>(story?.imageAfter?.let { ImageDraft.Existing(it) }) }
     var nextTip by remember { mutableStateOf(story?.tips?.size ?: 0) }
@@ -280,6 +285,7 @@ fun StoryEditorDialog(
         title = title.trim(),
         summary = summary.trim(),
         level = level,
+        keywords = KeywordFormat.parse(keywordText),
     )
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -384,6 +390,31 @@ fun StoryEditorDialog(
                 Text("Auflösung", style = MaterialTheme.typography.titleSmall)
                 Field("Titel nach dem Auflösen", title, { title = it }, "titleField", singleLine = true)
                 Field("Zusammenfassung", summary, { summary = it }, "summaryField", minLines = 3)
+                Text("Stichwörter zum Beschreiben", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Ein Stichwort pro Zeile, Umschreibungen in Klammern, * = Kernwort (zählt doppelt). " +
+                        "Erkannt ist die Geschichte ab ${StoryMatcher.RECOGNIZED_POINTS} Punkten. " +
+                        "Leer = Hauptwörter aus Titel und Zusammenfassung.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Field("z. B. Turm* (Turmbau, Hochhaus)", keywordText, { keywordText = it }, "keywordsField", minLines = 4)
+                val keywords = remember(keywordText, title, summary) {
+                    KeywordFormat.parse(keywordText).ifEmpty { StoryMatcher.autoKeywords(title, summary) }
+                }
+                Field("Ausprobieren: Geschichte beschreiben", tryText, { tryText = it }, "keywordTryField")
+                val found = remember(keywords, tryText) { StoryMatcher.matches(keywords, tryText) }
+                KeywordChips(keywords, found, revealAll = true)
+                if (tryText.isNotBlank()) {
+                    val points = StoryMatcher.points(keywords, found)
+                    val recognized = StoryMatcher.recognized(keywords, found)
+                    Text(
+                        if (recognized) "Erkannt ($points Punkte)" else "Noch nicht erkannt ($points von ${StoryMatcher.needed(keywords)} Punkten)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (recognized) LocalQuizColors.current.correct else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("keywordTryResult"),
+                    )
+                }
                 Text("Bilder", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ImageSlot("Vorher", before, imageFile, Modifier.weight(1f)) { before = it }
@@ -607,6 +638,7 @@ internal fun describeStoryChange(change: StoryChange): List<String> {
     diff("Tipps", before.tips.joinToString(" | "), after.tips.joinToString(" | "))
     diff("Titel", before.title, after.title)
     diff("Zusammenfassung", before.summary, after.summary)
+    diff("Stichwörter", KeywordFormat.format(before.keywords, "; "), KeywordFormat.format(after.keywords, "; "))
     if (before.imageBefore != after.imageBefore) lines += "Bild vorher geändert"
     if (before.imageAfter != after.imageAfter) lines += "Bild nachher geändert"
     return lines.ifEmpty { listOf("Keine inhaltliche Änderung") }

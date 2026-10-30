@@ -15,6 +15,7 @@ enum class StoryColumns(vararg val names: String) {
     TITLE("auflösung", "lösung"),
     SUMMARY("zusammenfassung"),
     LEVEL("stufe", "schwierigkeit", "level"),
+    KEYWORDS("stichwörter", "stichworte", "stichwort", "keywords", "schlüsselwörter", "suchwörter"),
     TIP("tipp");
 
     companion object {
@@ -111,6 +112,7 @@ object StoryImport {
                 title = title,
                 summary = value(StoryColumns.SUMMARY),
                 level = StoryLevel.parse(value(StoryColumns.LEVEL)),
+                keywords = KeywordFormat.parse(value(StoryColumns.KEYWORDS)),
             )
         }
         return StoryImportResult(stories, images, problems)

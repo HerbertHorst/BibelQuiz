@@ -13,8 +13,22 @@ android {
         applicationId = "com.herberthorst.bibelquiz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 116
-        versionName = "11.6"
+        versionCode = 120
+        versionName = "12.0"
+    }
+
+    // Fester Release-Schlüssel aus der Umgebung (GitHub-Pipeline oder lokal), damit jede neue APK
+    // über die alte installiert werden kann. Ohne ihn wird mit dem Debug-Schlüssel signiert.
+    val releaseKeystore = System.getenv("BIBELQUIZ_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("BIBELQUIZ_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BIBELQUIZ_KEY_ALIAS") ?: "bibelquiz"
+                keyPassword = System.getenv("BIBELQUIZ_KEY_PASSWORD") ?: System.getenv("BIBELQUIZ_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -22,9 +36,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Test-Build: mit dem Debug-Schlüssel signiert, damit die APK direkt
-            // installierbar ist. Für den Play Store einen eigenen Schlüssel eintragen.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

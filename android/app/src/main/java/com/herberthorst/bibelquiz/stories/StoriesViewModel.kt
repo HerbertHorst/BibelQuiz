@@ -26,7 +26,12 @@ data class StorySession(
     val guesses: List<String> = emptyList(),
     val solved: Boolean = false,
     val gaveUp: Boolean = false,
+    /** Schon getroffene Stichwörter (als Wort, damit eine geänderte Reihenfolge nichts verschiebt). */
+    val foundKeywords: List<String> = emptyList(),
 )
+
+/** Rückmeldung zu einer abgeschickten Beschreibung. */
+data class DescriptionResult(val input: String, val hits: List<String>)
 
 /** Farbe einer Kachel in der Übersicht. */
 enum class StoryStatus { OPEN, SOLVED, GAVE_UP }
@@ -51,7 +56,16 @@ data class StoriesUiState(
     val level: StoryLevel = StoryLevel.LEICHT,
     /** Kurze Rückmeldung für die Snackbar (Import usw.). */
     val message: String? = null,
+    /** Getroffene Stichwörter der aktuellen Geschichte (Indizes in [keywords]). */
+    val found: Set<Int> = emptySet(),
+    /** Zuletzt abgeschickte Beschreibung; null, wenn zuletzt eine Bibelstelle geprüft wurde. */
+    val lastDescription: DescriptionResult? = null,
 ) {
+    val keywords: List<Keyword> by lazy { current?.let(StoryGame::keywords).orEmpty() }
+    val points: Int get() = StoryMatcher.points(keywords, found)
+    val neededPoints: Int get() = StoryMatcher.needed(keywords)
+    /** Genug Stichwörter getroffen: Auflösen zählt als gelöst. */
+    val recognized: Boolean get() = StoryMatcher.recognized(keywords, found)
     val tips: List<String> get() = current?.let { StoryGame.tips(it, bookFound) }.orEmpty()
     val visibleTips: List<String> get() = tips.take(tipsShown)
     val canTip: Boolean get() = !finished && tipsShown < tips.size
@@ -129,6 +143,8 @@ class StoriesViewModel(
                 gaveUp = session.gaveUp,
             )
         }
+        val keywords = _state.value.keywords
+        _state.update { it.copy(found = keywords.indices.filter { i -> keywords[i].word in session.foundKeywords }.toSet()) }
     }
 
     /** Nächste Geschichte der Stufe: erst die noch nie gespielten (blau), dann die aufgelösten (gelb). */
@@ -146,6 +162,7 @@ class StoriesViewModel(
             s.copy(
                 current = s.stories.firstOrNull { it.id == id },
                 tipsShown = 0, bookFound = false, guesses = emptyList(), solved = false, gaveUp = false,
+                found = emptySet(), lastDescription = null,
             )
         }
         save()
@@ -161,6 +178,7 @@ class StoriesViewModel(
             guesses = s.guesses.map { it.input },
             solved = s.solved,
             gaveUp = s.gaveUp,
+            foundKeywords = s.found.mapNotNull { s.keywords.getOrNull(it)?.word },
         )
     }
 
@@ -171,6 +189,38 @@ class StoriesViewModel(
     }
 
     fun showOverview() = _state.update { it.copy(overview = true) }
+
+    /**
+     * Eingabe abschicken: eine Bibelstelle wird wie bisher geprüft, alles andere gilt als
+     * Beschreibung der Geschichte. Gibt bei einer Bibelstelle das Ergebnis zurück, sonst null.
+     */
+    fun submit(input: String): Guess? {
+        if (input.isBlank() || _state.value.finished) return null
+        if (StoryGame.isReference(input)) {
+            describe(input)
+            return guess(input)
+        }
+        describe(input)
+        val s = _state.value
+        val hits = StoryMatcher.matches(s.keywords, input)
+        _state.update {
+            it.copy(lastDescription = DescriptionResult(
+                input = input.trim(),
+                hits = hits.sorted().map { i -> s.keywords[i].word },
+            ))
+        }
+        return null
+    }
+
+    /** Beim Tippen: getroffene Stichwörter werden sofort grün und bleiben es. */
+    fun describe(text: String) {
+        val s = _state.value
+        if (s.finished || s.current == null || text.isBlank()) return
+        val hits = StoryMatcher.matches(s.keywords, text)
+        if (hits.all { it in s.found }) return
+        _state.update { it.copy(found = it.found + hits) }
+        save()
+    }
 
     fun guess(input: String): Guess? {
         val s = _state.value
@@ -185,6 +235,7 @@ class StoriesViewModel(
         }
         _state.update {
             it.copy(
+                lastDescription = null,
                 guesses = it.guesses + result,
                 bookFound = it.bookFound || result.bookPart == GuessPart.CORRECT,
                 solved = result.solved,
@@ -206,6 +257,16 @@ class StoriesViewModel(
         val s = _state.value
         val story = s.current ?: return
         if (s.finished) return
+        if (s.recognized) {
+            // Genug Stichwörter: per Beschreibung gelöst.
+            val solvedIds = s.solvedIds + story.id
+            val gaveUpIds = s.gaveUpIds - story.id
+            store.solvedStories = solvedIds
+            store.gaveUpStories = gaveUpIds
+            _state.update { it.copy(solved = true, solvedIds = solvedIds, gaveUpIds = gaveUpIds) }
+            save()
+            return
+        }
         val gaveUpIds = if (story.id in s.solvedIds) s.gaveUpIds else s.gaveUpIds + story.id
         store.gaveUpStories = gaveUpIds
         _state.update { it.copy(gaveUp = true, gaveUpIds = gaveUpIds) }
@@ -319,7 +380,9 @@ class StoriesViewModel(
         val stories = change(_state.value.stories)
         _state.update { s ->
             val current = s.current?.let { c -> stories.firstOrNull { it.id == c.id } }
-            s.copy(stories = stories, current = current)
+            val words = s.found.mapNotNull { s.keywords.getOrNull(it)?.word }.toSet()
+            val keywords = current?.let(StoryGame::keywords).orEmpty()
+            s.copy(stories = stories, current = current, found = keywords.indices.filter { keywords[it].word in words }.toSet())
         }
         if (_state.value.current == null) moveTo(null)
         viewModelScope.launch(Dispatchers.IO) { saveLock.withLock { repository.saveStories(stories, images, kept) } }

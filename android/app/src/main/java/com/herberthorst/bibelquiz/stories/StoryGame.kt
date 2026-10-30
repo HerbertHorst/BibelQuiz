@@ -27,6 +27,8 @@ data class Story(
     val summary: String,
     /** Stufe aus der Tabelle (leer = leicht). */
     val level: StoryLevel = StoryLevel.LEICHT,
+    /** Stichwörter zum Erraten per Beschreibung; leer = automatisch aus Auflösung und Zusammenfassung. */
+    val keywords: List<Keyword> = emptyList(),
 ) {
     val refs: List<BookRef> get() = listOf(answer) + alsoCorrect
 }
@@ -77,6 +79,22 @@ object StoryGame {
             else -> GuessPart.WRONG
         }
         return Guess(input, book, chapter, bookPart, chapterPart)
+    }
+
+    /** Stichwörter der Geschichte (eigene oder automatisch gebildete). */
+    fun keywords(story: Story): List<Keyword> =
+        story.keywords.ifEmpty { StoryMatcher.autoKeywords(story.title, story.summary) }
+
+    /**
+     * Ist die Eingabe eine Bibelstelle ("Jona 2", "Apg 3", "Rut")? Sonst gilt sie als Beschreibung.
+     * Ohne Kapitel zählt nur ein voller Buchname, damit "Jakob" nicht als Jakobus gilt.
+     */
+    fun isReference(input: String): Boolean {
+        val parsed = BookNames.parseInput(input)
+        if (parsed.bookText.trim().split(Regex("\\s+")).size > 3) return false
+        if (parsed.chapter == null) return BookNames.findExact(parsed.bookText) != null
+        // Mit Kapitel auch "Mose 3", damit der Hinweis „Welches Buch genau?“ kommt.
+        return BookNames.find(parsed.bookText) != null || BookNames.ambiguous(parsed.bookText).size > 1
     }
 
     /**
