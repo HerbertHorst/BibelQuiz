@@ -62,8 +62,10 @@ class StoryMatcherTest {
         assertEquals(listOf("zerstreuen"), words("zerstreun"))
         val goliat = KeywordFormat.parse("Goliat* (Goliath, Riese); Philister; Schleuder")
         assertEquals(listOf("Goliat", "Philister", "Schleuder"), words("Golliath, Filister, Schleudr", goliat))
-        // Kurze Wörter bleiben streng, sonst wäre jedes zweite Wort ein Treffer.
-        assertEquals(emptyList<String>(), words("Wurm Turn"))
+        // Kurze Wörter: nur eine Nachbartaste auf der Tastatur (m/n, e/w), sonst bleiben sie streng.
+        assertEquals(listOf("Turm"), words("Turn"))
+        assertEquals(listOf("Babel"), words("Babwl"))
+        assertEquals(emptyList<String>(), words("Wurm Tura Babol"))
     }
 
     @Test

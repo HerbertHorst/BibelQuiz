@@ -64,8 +64,23 @@ object KeywordFormat {
 }
 
 /**
- * Vergleicht eine freie Beschreibung mit den Stichwörtern einer Geschichte, ganz ohne Sprachmodell:
- * Wortstamm (CISTEM), zusammengesetzte Wörter, Tippfehler, Umlaute und getrennt geschriebene Wörter.
+ * Vergleicht eine freie Beschreibung mit den Stichwörtern einer Geschichte, ganz ohne Sprachmodell.
+ * Ausführlich mit Beispielen: android/docs/stichwort-regeln.md
+ *
+ * Ein Wort der Eingabe trifft ein Wort eines Stichworts (Hauptwort oder Umschreibung), wenn
+ *  1. es gleich geschrieben ist (Groß/klein egal, ä = ae = a, ö = oe = o, ü = ue = u, ß = ss),
+ *  2. der Wortstamm gleich ist (CISTEM: "Könige" = "König", "verwirrt" = "verwirren"),
+ *  3. es gleich klingt (ph = f, th = t, dt = t, ck = k, tz = z, qu = kw, x = ks, ie = i, y = i,
+ *     c/chr am Anfang = k/kr, doppelte Buchstaben einfach),
+ *  4. es ein Tippfehler ist – erster Buchstabe richtig, ganzes Wort:
+ *     ab 10 Buchstaben 2 Fehler, ab 7 einer (falsch, fehlt, zu viel, vertauscht);
+ *     4 bis 6 Buchstaben nur zwei vertauschte Nachbarn oder eine Nachbartaste auf QWERTZ (nicht Vokal/Vokal),
+ *  5. das Stichwort in einem zusammengesetzten Wort steckt (Anfang "Turmbau", Ende "Lehmziegel",
+ *     Mitte ab 5 Buchstaben; keine bloßen Vorsilben wie "ver-"),
+ *  6. das getippte Wort das Grundwort eines langen Stichworts ist ("Leiter" -> "Himmelsleiter"),
+ *  7. zwei getippte Wörter zusammen genau passen ("Turm bau" -> "Turmbau", ohne Tippfehler).
+ * Mehrwortige Umschreibungen brauchen alle ihre Wörter. Füllwörter treffen nie.
+ * Punkte: Kernwort 2, sonst 1, Allerweltswort 0; ab [RECOGNIZED_POINTS] ist die Geschichte erkannt.
  */
 object StoryMatcher {
 
@@ -167,9 +182,9 @@ object StoryMatcher {
         val b = sound(key.plain)
         if (a == b) return true
         if (input.joined) return false
-        // Tippfehler: ab 7 Buchstaben einer, ab 10 zwei; der erste Buchstabe muss stimmen, doppelte zählen einfach,
-        // gleich klingende Schreibweisen ("Filister", "Goliat", "Zachäus") gar nicht. Kürzere Wörter ab 4 Buchstaben
-        // nur mit vertauschten Nachbarbuchstaben ("Danile"), sonst wären "Namen" und "Naaman" dasselbe.
+        // Tippfehler (Regel 4 oben): ab 7 Buchstaben einer, ab 10 zwei; der erste Buchstabe muss stimmen.
+        // Kürzere Wörter ab 4 Buchstaben nur mit vertauschten Nachbarbuchstaben ("Danile") oder einer
+        // danebengetippten Taste ("Turn"), sonst wären "Namen" und "Naaman" dasselbe.
         // Nur am ganzen Wort, nicht am Stamm (sonst wäre "sagte" ein Tippfehler von "Wagen").
         val len = key.plain.length
         val allowed = when {
@@ -179,7 +194,11 @@ object StoryMatcher {
         }
         if (a.firstOrNull() != b.firstOrNull()) return compoundMatches(input, key)
         if (allowed > 0 && distance(a, b, allowed) <= allowed) return true
-        if (b.length >= 4 && swapped(collapse(input.plain), collapse(key.plain))) return true
+        if (b.length >= 4) {
+            val x = collapse(input.plain)
+            val y = collapse(key.plain)
+            if (swapped(x, y) || slipped(x, y)) return true
+        }
         return compoundMatches(input, key)
     }
 
@@ -196,6 +215,34 @@ object StoryMatcher {
         if (a.length != b.length) return false
         val diff = a.indices.filter { a[it] != b[it] }
         return diff.size == 2 && diff[1] == diff[0] + 1 && a[diff[0]] == b[diff[1]] && a[diff[1]] == b[diff[0]]
+    }
+
+    /**
+     * Gleich lang und nur ein Buchstabe anders, der auf der Tastatur (QWERTZ) direkt daneben liegt.
+     * Zwei Vokale zählen nicht ("Josua" ist nicht "Josia").
+     */
+    private fun slipped(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        val diff = a.indices.filter { a[it] != b[it] }
+        if (diff.size != 1) return false
+        val (x, y) = a[diff[0]] to b[diff[0]]
+        return !(x in VOWELS && y in VOWELS) && neighbours(x, y)
+    }
+
+    private const val VOWELS = "aeiou"
+
+    private val KEYBOARD = listOf("qwertzuiop", "asdfghjkl", "yxcvbnm")
+
+    /** Nachbartasten: links/rechts in derselben Reihe und schräg darüber/darunter (versetzte Reihen). */
+    private fun neighbours(x: Char, y: Char): Boolean {
+        val (rx, cx) = KEYBOARD.withIndex().firstNotNullOfOrNull { (r, row) -> row.indexOf(x).takeIf { it >= 0 }?.let { r to it } } ?: return false
+        val (ry, cy) = KEYBOARD.withIndex().firstNotNullOfOrNull { (r, row) -> row.indexOf(y).takeIf { it >= 0 }?.let { r to it } } ?: return false
+        return when (ry - rx) {
+            0 -> kotlin.math.abs(cx - cy) == 1
+            1 -> cy == cx || cy == cx - 1 // Taste darunter liegt halb nach rechts versetzt
+            -1 -> cx == cy || cx == cy - 1
+            else -> false
+        }
     }
 
     private fun collapse(word: String): String = word.replace(Regex("(.)\\1+"), "$1")
