@@ -18,6 +18,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -113,6 +115,7 @@ import com.herberthorst.bibelquiz.stories.GuessPart
 import com.herberthorst.bibelquiz.stories.StoriesUiState
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.Story
+import com.herberthorst.bibelquiz.stories.StoryGame
 import com.herberthorst.bibelquiz.stories.StoryLevel
 import com.herberthorst.bibelquiz.stories.StoryStatus
 import com.herberthorst.bibelquiz.ui.components.AppTopBar
@@ -166,7 +169,7 @@ fun StoryScreen(viewModel: StoriesViewModel, questionSize: QuestionSize, onMenu:
             when {
                 !playing -> Unit
                 state.finished -> NextButton(viewModel::next)
-                else -> GuessBar(state = state, onGuess = viewModel::submit, onDescribe = viewModel::describe)
+                else -> GuessBar(state = state, onGuess = viewModel::submit)
             }
         },
     ) { padding ->
@@ -251,6 +254,9 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, que
     var confirmGiveUp by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     LaunchedEffect(state.finished) { if (state.finished) scroll.animateScrollTo(0) }
+    // Nach dem Abschicken zu den Stichwörtern scrollen, damit man sieht, was grün geworden ist.
+    val keywordsInView = remember { BringIntoViewRequester() }
+    LaunchedEffect(state.submits) { if (state.submits > 0 && !state.finished) keywordsInView.bringIntoView() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
@@ -275,7 +281,7 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, que
                     }
                 }
             } else {
-                KeywordPanel(state)
+                KeywordPanel(state, Modifier.bringIntoViewRequester(keywordsInView))
                 GuessHistory(state)
                 TipList(state.visibleTips)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -440,8 +446,11 @@ private fun openPassage(context: Context, passage: String) {
 private fun GuessFeedback(state: StoriesUiState) {
     val last = state.lastGuess ?: return
     val foundBook = state.guesses.firstOrNull { it.bookPart == GuessPart.CORRECT }?.book
+    // "Mose 3" bei 1. Mose: Teil des Buchnamens stimmt, die Nummer fehlt noch.
+    val family = state.current?.takeUnless { state.bookFound }?.let { StoryGame.bookFamily(it, last.input) }
     val bookState = when {
         state.bookFound -> GuessPart.CORRECT
+        family != null -> GuessPart.MISSING
         else -> GuessPart.WRONG
     }
     val chapterState = when {
@@ -455,7 +464,12 @@ private fun GuessFeedback(state: StoriesUiState) {
     }
     Column(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }.testTag("guessResult"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PartBox("Buch", if (state.bookFound) foundBook ?: state.current?.answer?.book.orEmpty() else last.book ?: "?", bookState, Modifier.weight(1f).testTag("bookBox"))
+            val bookText = when {
+                state.bookFound -> foundBook ?: state.current?.answer?.book.orEmpty()
+                family != null -> "?. $family"
+                else -> last.book ?: "?"
+            }
+            PartBox("Buch", bookText, bookState, Modifier.weight(1f).testTag("bookBox"))
             PartBox(
                 "Kapitel",
                 when (chapterState) {
@@ -467,10 +481,10 @@ private fun GuessFeedback(state: StoriesUiState) {
             )
         }
         Text(
-            feedbackText(last, state.bookFound),
+            feedbackText(last, state.bookFound, family),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            color = if (last.bookPart == GuessPart.CORRECT) LocalQuizColors.current.correct else LocalQuizColors.current.wrong,
+            color = if (last.bookPart == GuessPart.CORRECT || family != null) LocalQuizColors.current.correct else LocalQuizColors.current.wrong,
             modifier = Modifier.testTag("feedbackText"),
         )
     }
@@ -495,7 +509,8 @@ private fun GuessHistory(state: StoriesUiState) {
     }
 }
 
-private fun feedbackText(last: Guess, bookFound: Boolean): String = when {
+private fun feedbackText(last: Guess, bookFound: Boolean, family: String? = null): String = when {
+    family != null && !bookFound -> "$family stimmt! Welches $family-Buch genau?"
     last.book == null -> {
         val options = BookNames.ambiguous(BookNames.parseInput(last.input).bookText)
         if (options.size > 1) "Welches Buch genau? ${options.joinToString(", ")}" else "Das Buch „${last.input.trim()}“ kenne ich nicht."
@@ -576,7 +591,7 @@ private fun TipList(tips: List<String>) {
 /** Eingabe unten über der Tastatur: Vorschläge, Textfeld, Prüfen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?, onDescribe: (String) -> Unit) {
+private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?) {
     var input by rememberSaveable(state.current?.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val focus = LocalFocusManager.current
     var chapter by rememberSaveable(state.current?.id) { mutableStateOf("") }
@@ -652,7 +667,7 @@ private fun GuessBar(state: StoriesUiState, onGuess: (String) -> Guess?, onDescr
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = input,
-                        onValueChange = { input = it; onDescribe(it.text) },
+                        onValueChange = { input = it },
                         singleLine = true,
                         label = { Text("Beschreiben oder Buch und Kapitel") },
                         placeholder = { Text("z. B. Turm, Sprachen … oder Jona 2") },
@@ -757,10 +772,10 @@ private fun ChapterInput(book: String, chapter: String, onChapter: (String) -> U
 
 /** Stichwörter zur Geschichte: graue „?“-Felder, die beim Beschreiben grün werden. */
 @Composable
-private fun KeywordPanel(state: StoriesUiState) {
+private fun KeywordPanel(state: StoriesUiState, modifier: Modifier = Modifier) {
     if (state.keywords.isEmpty()) return
     val colors = LocalQuizColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("keywordPanel")) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.testTag("keywordPanel")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Stichwörter", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
@@ -772,6 +787,18 @@ private fun KeywordPanel(state: StoriesUiState) {
             )
         }
         KeywordChips(state.keywords, state.found, revealAll = false)
+        val hint = state.bookHint
+        if (hint != null && !state.bookFound) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("bookHint")) {
+                Text("Buch", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                Surface(shape = CircleShape, color = colors.correctContainer, contentColor = colors.onCorrectContainer, border = BorderStroke(1.5.dp, colors.correct)) {
+                    Text("?. $hint", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("Welches $hint-Buch?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         AnimatedVisibility(visible = state.recognized, enter = expandVertically() + fadeIn()) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
@@ -801,14 +828,19 @@ private fun KeywordPanel(state: StoriesUiState) {
 private fun DescriptionFeedback(state: StoriesUiState) {
     val last = state.lastDescription ?: return
     val colors = LocalQuizColors.current
-    val hit = last.hits.isNotEmpty()
-    // Treffer werden schon beim Tippen grün, daher hier alle Treffer der Eingabe zeigen.
-    val text = if (hit) "Getroffen: ${last.hits.joinToString(", ")}" else "Kein Stichwort getroffen. Beschreib es mit anderen Worten."
+    val book = last.bookHint
+    val hit = last.hits.isNotEmpty() || book != null
+    val text = when {
+        last.hits.isNotEmpty() && book != null -> "Getroffen: ${last.hits.joinToString(", ")} · Buch: $book stimmt!"
+        last.hits.isNotEmpty() -> "Getroffen: ${last.hits.joinToString(", ")}"
+        book != null -> "$book stimmt! Welches $book-Buch genau?"
+        else -> "Kein Stichwort getroffen. Beschreib es mit anderen Worten."
+    }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("descriptionResult")) {
         Icon(
-            if (hit) Icons.Rounded.Check else Icons.Rounded.Lightbulb,
+            if (hit) Icons.Rounded.Check else Icons.Rounded.Close,
             contentDescription = null,
-            tint = if (hit) colors.correct else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (hit) colors.correct else colors.wrong,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(6.dp))
@@ -816,7 +848,7 @@ private fun DescriptionFeedback(state: StoriesUiState) {
             text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            color = if (hit) colors.correct else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (hit) colors.correct else colors.wrong,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag("feedbackText"),

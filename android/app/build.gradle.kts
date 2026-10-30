@@ -13,8 +13,8 @@ android {
         applicationId = "com.herberthorst.bibelquiz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 120
-        versionName = "12.0"
+        versionCode = 121
+        versionName = "12.1"
     }
 
     // Fester Release-Schlüssel aus der Umgebung (GitHub-Pipeline oder lokal), damit jede neue APK

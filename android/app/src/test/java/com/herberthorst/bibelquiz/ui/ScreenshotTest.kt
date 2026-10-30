@@ -501,9 +501,23 @@ class ScreenshotTest {
         openTile(scenario, index)
         compose.onNodeWithTag("keywordPanel").assertExists()
 
+        // Erst beim Abschicken wird etwas grün, nicht schon beim Tippen.
+        val vm = storiesVm(scenario)
+        compose.onNodeWithTag("guessInput").performTextInput("Turm")
+        compose.waitForIdle()
+        check(vm.state.value.found.isEmpty())
+        // Nichts getroffen: rote Rückmeldung.
+        guess("Bananen")
+        check(vm.state.value.lastDescription!!.hits.isEmpty())
+        shot("59_raetsel_kein_stichwort")
+        // Buchname ohne Nummer: "Mose" deckt schon einen Teil des Buchs auf.
+        guess("Mose")
+        check(vm.state.value.bookHint == "Mose" && !vm.state.value.bookFound)
+        compose.onNodeWithTag("bookHint").assertExists()
+        shot("60_raetsel_buch_teilweise")
+
         // Beschreiben statt Bibelstelle: ein Stichwort reicht noch nicht.
         guess("die Menschen bauen einen riesigen Turm")
-        val vm = storiesVm(scenario)
         check(vm.state.value.found.isNotEmpty() && !vm.state.value.recognized)
         compose.onNodeWithTag("descriptionResult").assertExists()
         compose.onNodeWithTag("keywordPanel").performScrollTo()

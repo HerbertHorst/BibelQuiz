@@ -28,10 +28,11 @@ data class StorySession(
     val gaveUp: Boolean = false,
     /** Schon getroffene Stichwörter (als Wort, damit eine geänderte Reihenfolge nichts verschiebt). */
     val foundKeywords: List<String> = emptyList(),
+    val bookHint: String? = null,
 )
 
 /** Rückmeldung zu einer abgeschickten Beschreibung. */
-data class DescriptionResult(val input: String, val hits: List<String>)
+data class DescriptionResult(val input: String, val hits: List<String>, val bookHint: String? = null)
 
 /** Farbe einer Kachel in der Übersicht. */
 enum class StoryStatus { OPEN, SOLVED, GAVE_UP }
@@ -60,6 +61,10 @@ data class StoriesUiState(
     val found: Set<Int> = emptySet(),
     /** Zuletzt abgeschickte Beschreibung; null, wenn zuletzt eine Bibelstelle geprüft wurde. */
     val lastDescription: DescriptionResult? = null,
+    /** Teil des Buchnamens schon erraten, z. B. "Mose" bei 1. Mose. */
+    val bookHint: String? = null,
+    /** Zählt jedes Abschicken mit (die Ansicht scrollt dann zu den Stichwörtern). */
+    val submits: Int = 0,
 ) {
     val keywords: List<Keyword> by lazy { current?.let(StoryGame::keywords).orEmpty() }
     val points: Int get() = StoryMatcher.points(keywords, found)
@@ -141,6 +146,7 @@ class StoriesViewModel(
                 guesses = session.guesses.map { input -> StoryGame.check(current, input) },
                 solved = session.solved,
                 gaveUp = session.gaveUp,
+                bookHint = session.bookHint,
             )
         }
         val keywords = _state.value.keywords
@@ -162,7 +168,7 @@ class StoriesViewModel(
             s.copy(
                 current = s.stories.firstOrNull { it.id == id },
                 tipsShown = 0, bookFound = false, guesses = emptyList(), solved = false, gaveUp = false,
-                found = emptySet(), lastDescription = null,
+                found = emptySet(), lastDescription = null, bookHint = null,
             )
         }
         save()
@@ -179,6 +185,7 @@ class StoriesViewModel(
             solved = s.solved,
             gaveUp = s.gaveUp,
             foundKeywords = s.found.mapNotNull { s.keywords.getOrNull(it)?.word },
+            bookHint = s.bookHint,
         )
     }
 
@@ -196,6 +203,7 @@ class StoriesViewModel(
      */
     fun submit(input: String): Guess? {
         if (input.isBlank() || _state.value.finished) return null
+        _state.update { it.copy(submits = it.submits + 1) }
         if (StoryGame.isReference(input)) {
             describe(input)
             return guess(input)
@@ -203,17 +211,23 @@ class StoriesViewModel(
         describe(input)
         val s = _state.value
         val hits = StoryMatcher.matches(s.keywords, input)
+        val hint = s.current?.let { StoryGame.bookFamily(it, input) }.takeUnless { s.bookFound }
         _state.update {
-            it.copy(lastDescription = DescriptionResult(
-                input = input.trim(),
-                hits = hits.sorted().map { i -> s.keywords[i].word },
-            ))
+            it.copy(
+                lastDescription = DescriptionResult(
+                    input = input.trim(),
+                    hits = hits.sorted().map { i -> s.keywords[i].word },
+                    bookHint = hint,
+                ),
+                bookHint = hint ?: it.bookHint,
+            )
         }
+        save()
         return null
     }
 
-    /** Beim Tippen: getroffene Stichwörter werden sofort grün und bleiben es. */
-    fun describe(text: String) {
+    /** Getroffene Stichwörter werden grün und bleiben es. */
+    private fun describe(text: String) {
         val s = _state.value
         if (s.finished || s.current == null || text.isBlank()) return
         val hits = StoryMatcher.matches(s.keywords, text)
@@ -227,6 +241,8 @@ class StoriesViewModel(
         val story = s.current ?: return null
         if (s.finished || input.isBlank()) return null
         val result = StoryGame.check(story, input)
+        // "Mose 3" bei 1. Mose: das Buch ist noch offen, aber "Mose" stimmt schon.
+        val hint = if (result.bookPart == GuessPart.CORRECT) null else StoryGame.bookFamily(story, input)
         val solvedIds = if (result.solved) s.solvedIds + story.id else s.solvedIds
         val gaveUpIds = if (result.solved) s.gaveUpIds - story.id else s.gaveUpIds
         if (result.solved) {
@@ -238,6 +254,7 @@ class StoriesViewModel(
                 lastDescription = null,
                 guesses = it.guesses + result,
                 bookFound = it.bookFound || result.bookPart == GuessPart.CORRECT,
+                bookHint = hint ?: it.bookHint,
                 solved = result.solved,
                 solvedIds = solvedIds,
                 gaveUpIds = gaveUpIds,

@@ -53,6 +53,20 @@ class StoryMatcherTest {
     }
 
     @Test
+    fun `small spelling mistakes are forgiven`() {
+        assertEquals(listOf("Sprache"), words("Sprahce"))
+        assertEquals(listOf("Babel"), words("Babilon"))
+        assertEquals(listOf("Ziegel"), words("Zigel"))
+        assertEquals(listOf("Ziegel"), words("Zeigel"))
+        assertEquals(listOf("verwirren"), words("verwiren"))
+        assertEquals(listOf("zerstreuen"), words("zerstreun"))
+        val goliat = KeywordFormat.parse("Goliat* (Goliath, Riese); Philister; Schleuder")
+        assertEquals(listOf("Goliat", "Philister", "Schleuder"), words("Golliath, Filister, Schleudr", goliat))
+        // Kurze Wörter bleiben streng, sonst wäre jedes zweite Wort ein Treffer.
+        assertEquals(emptyList<String>(), words("Wurm Turn"))
+    }
+
+    @Test
     fun `unrelated words and filler words do not match`() {
         assertEquals(emptyList<String>(), words("Wurm"))
         assertEquals(emptyList<String>(), words("der die das und ein Mann"))
@@ -144,6 +158,15 @@ class BundledKeywordsTest {
     }
 
     @Test
+    fun `book names without number reveal part of the book`() {
+        val babel = stories.first { it.title == "Der Turmbau zu Babel" } // 1. Mose 11
+        for (input in listOf("Mose", "mose 3", "Mos", "die Geschichte steht bei Mose", "2. Mose 3")) assertEquals(input, "Mose", StoryGame.bookFamily(babel, input))
+        for (input in listOf("Jona", "Samuel", "Moses Bruder")) assertEquals(input, null, StoryGame.bookFamily(babel, input))
+        val jona = stories.first { it.title == "Jona und der große Fisch" }
+        assertEquals(null, StoryGame.bookFamily(jona, "Mose"))
+    }
+
+    @Test
     fun `typical player descriptions are recognized`() {
         val cases = mapOf(
             "Der Turmbau zu Babel" to "die bauen einen riesen turm und dann versteht keiner mehr den anderen",
@@ -170,6 +193,11 @@ class BundledKeywordsTest {
             "Jiftachs Gelübde" to "er verspricht das erste zu opfern das aus dem haus kommt und dann ist es seine tochter",
             "Die Emmausjünger" to "zwei jünger gehen nach emmaus und erkennen ihn beim brot brechen",
             "Der Becher in Benjamins Sack" to "der silberbecher wird in benjamins sack versteckt",
+            // Mit Tippfehlern.
+            "David und Goliath" to "Dafid besiegt den Riessen Goliat mit einer Steinschleuda",
+            "Zachäus auf dem Baum" to "zachaus der zölner klettert auf einen baum",
+            "Daniel in der Löwengrube" to "danile wird in die lowengrube geworfen weil er gebetet hat",
+            "Der Turmbau zu Babel" to "sie bauen einen turn in babilon und dann gibt es sprachverwirung",
         )
         val missed = cases.filter { (title, input) -> !recognizes(stories.first { it.title == title }, input) }
         assertTrue("Nicht erkannt:\n" + missed.entries.joinToString("\n") { (t, i) ->

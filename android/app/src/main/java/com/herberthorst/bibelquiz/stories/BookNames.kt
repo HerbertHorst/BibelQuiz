@@ -144,6 +144,14 @@ object BookNames {
         }
     }
 
+    /** Name ohne Nummer, den mehrere Bücher teilen ("Mose", "Könige", "Petrus"), als ganzes Wort. */
+    fun isFamilyName(word: String): Boolean {
+        val keys = keys(word)
+        return BibleBooks.ORDER.any { book ->
+            keys(book).any { full -> full.firstOrNull()?.isDigit() == true && full.drop(1) in keys }
+        }
+    }
+
     /**
      * Vorschläge für die Eingabe: das erkannte Buch (auch aus Abkürzungen wie „Apg“) und alle
      * Bücher, deren Name mit dem Getippten beginnt – auch ohne Nummer („Kön“ -> 1. und 2. Könige)

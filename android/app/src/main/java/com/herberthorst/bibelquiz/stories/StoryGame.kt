@@ -98,6 +98,25 @@ object StoryGame {
     }
 
     /**
+     * Teil des richtigen Buchnamens, z. B. "Mose" bei 1. Mose, wenn die Eingabe ihn ohne Nummer nennt
+     * ("Mose", "Mose 3", "Kön 2" oder "Mose" in einer Beschreibung). Sonst null.
+     */
+    fun bookFamily(story: Story, input: String): String? {
+        val bookText = BookNames.parseInput(input).bookText
+        val candidates = buildList {
+            if (bookText.trim().split(Regex("\\s+")).size <= 2) add(bookText)
+            addAll(input.split(Regex("[^\\p{L}]+")).filter(BookNames::isFamilyName))
+        }
+        for (text in candidates) {
+            val options = BookNames.ambiguous(text)
+            if (options.size < 2) continue
+            val book = story.refs.firstOrNull { it.book in options }?.book ?: continue
+            return book.substringAfter(". ")
+        }
+        return null
+    }
+
+    /**
      * Tippstufen: zuerst AT/NT, dann die eigenen Tipps, zum Schluss das Buch
      * (entfällt, wenn das Buch schon erraten ist).
      */

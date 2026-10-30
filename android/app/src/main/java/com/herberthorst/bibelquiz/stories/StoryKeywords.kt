@@ -71,6 +71,8 @@ object StoryMatcher {
 
     /** Ab so vielen Punkten gilt die Geschichte als erkannt (Kernwort = 2 Punkte). */
     const val RECOGNIZED_POINTS = 3
+    private const val TYPO_ONE = 7
+    private const val TYPO_TWO = 10
 
     /**
      * Ein Wort der Eingabe bzw. eines Stichworts: normalisiert, als Stamm und als Stamm ohne
@@ -161,19 +163,27 @@ object StoryMatcher {
 
     private fun wordMatches(input: Token, key: Token): Boolean {
         if (input.stem == key.stem || input.plain == key.plain) return true
-        val a = collapse(input.plain)
-        val b = collapse(key.plain)
+        val a = sound(input.plain)
+        val b = sound(key.plain)
         if (a == b) return true
         if (input.joined) return false
-        // Tippfehler: ab 7 Buchstaben einer, ab 11 zwei; der erste Buchstabe muss stimmen, doppelte zählen einfach.
+        // Tippfehler: ab 7 Buchstaben einer, ab 10 zwei; der erste Buchstabe muss stimmen, doppelte zählen einfach,
+        // gleich klingende Schreibweisen ("Filister", "Goliat", "Zachäus") gar nicht. Kürzere Wörter ab 4 Buchstaben
+        // nur mit vertauschten Nachbarbuchstaben ("Danile"), sonst wären "Namen" und "Naaman" dasselbe.
         // Nur am ganzen Wort, nicht am Stamm (sonst wäre "sagte" ein Tippfehler von "Wagen").
         val len = key.plain.length
         val allowed = when {
-            len >= 11 -> 2
-            len >= 7 -> 1
+            len >= TYPO_TWO -> 2
+            len >= TYPO_ONE -> 1
             else -> 0
         }
-        if (allowed > 0 && a.firstOrNull() == b.firstOrNull() && distance(a, b, allowed) <= allowed) return true
+        if (a.firstOrNull() != b.firstOrNull()) return compoundMatches(input, key)
+        if (allowed > 0 && distance(a, b, allowed) <= allowed) return true
+        if (b.length >= 4 && swapped(collapse(input.plain), collapse(key.plain))) return true
+        return compoundMatches(input, key)
+    }
+
+    private fun compoundMatches(input: Token, key: Token): Boolean {
         // Zusammengesetzte Wörter: "Sprachverwirrung" enthält "sprach" und "verwirr".
         if (key.root.length >= 4 && (compoundContains(input, key.root) || compoundContains(input, key.plain))) return true
         // Grundwort eines zusammengesetzten Stichworts: "Leiter" trifft "Himmelsleiter".
@@ -181,7 +191,21 @@ object StoryMatcher {
         return false
     }
 
+    /** Gleich lang und nur zwei benachbarte Buchstaben vertauscht. */
+    private fun swapped(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        val diff = a.indices.filter { a[it] != b[it] }
+        return diff.size == 2 && diff[1] == diff[0] + 1 && a[diff[0]] == b[diff[1]] && a[diff[1]] == b[diff[0]]
+    }
+
     private fun collapse(word: String): String = word.replace(Regex("(.)\\1+"), "$1")
+
+    /** Schreibweise wie gesprochen: ph/f, th/t, ck/k, ie/i, doppelte Buchstaben. */
+    private fun sound(word: String): String = collapse(
+        word.replace("ph", "f").replace("th", "t").replace("dt", "t").replace("ck", "k").replace("tz", "z")
+            .replace("qu", "kw").replace("x", "ks").replace("ie", "i").replace("y", "i")
+            .replace(Regex("^c(?!h)"), "k").replace(Regex("^chr"), "kr"),
+    )
 
     /**
      * [part] als Anfang, Ende oder (ab 5 Buchstaben) Mitte eines längeren Worts. Am Anfang muss genug
