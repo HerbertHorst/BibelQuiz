@@ -77,6 +77,10 @@ data class StoriesUiState(
     /** Geschichte aufgelöst (erraten oder aufgegeben). */
     val finished: Boolean get() = solved || gaveUp
     val lastGuess: Guess? get() = guesses.lastOrNull()
+    /** Mit einem knapp danebenliegenden Kapitel aufgelöst (gelb). */
+    val nearMiss: Guess? get() = lastGuess?.takeIf { gaveUp && it.near }
+    /** Hinweis aus weit danebenliegenden Kapiteln ("früher als 20"). */
+    val chapterRange: String? get() = StoryGame.chapterRange(guesses)
     /** Stufen, die im Katalog vorkommen. */
     val levels: List<StoryLevel> get() = StoryLevel.entries.filter { l -> stories.any { it.level == l } }
     /** Mehr als eine Stufe -> Umschalter zeigen. */
@@ -241,6 +245,7 @@ class StoriesViewModel(
         val story = s.current ?: return null
         if (s.finished || input.isBlank()) return null
         val result = StoryGame.check(story, input)
+        if (result.near) return nearMiss(story, result)
         // "Mose 3" bei 1. Mose: das Buch ist noch offen, aber "Mose" stimmt schon.
         val hint = if (result.bookPart == GuessPart.CORRECT) null else StoryGame.bookFamily(story, input)
         val solvedIds = if (result.solved) s.solvedIds + story.id else s.solvedIds
@@ -259,6 +264,18 @@ class StoriesViewModel(
                 solvedIds = solvedIds,
                 gaveUpIds = gaveUpIds,
             )
+        }
+        save()
+        return result
+    }
+
+    /** Kapitel knapp daneben: aufgelöst, aber gelb (nicht ganz erraten). */
+    private fun nearMiss(story: Story, result: Guess): Guess {
+        val s = _state.value
+        val gaveUpIds = if (story.id in s.solvedIds) s.gaveUpIds else s.gaveUpIds + story.id
+        store.gaveUpStories = gaveUpIds
+        _state.update {
+            it.copy(lastDescription = null, guesses = it.guesses + result, bookFound = true, gaveUp = true, gaveUpIds = gaveUpIds)
         }
         save()
         return result

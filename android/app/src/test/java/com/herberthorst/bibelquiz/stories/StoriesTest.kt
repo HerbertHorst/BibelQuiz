@@ -72,6 +72,26 @@ class StoriesTest {
     }
 
     @Test
+    fun `chapters up to five away are near, further ones tell the direction`() {
+        // Jona 1-2: Kapitel 3 und 7 sind knapp daneben, 8 nicht mehr.
+        assertEquals(1, StoryGame.check(jona, "Jona 3").chapterOffset!! * -1)
+        assertTrue(StoryGame.check(jona, "Jona 3").near)
+        assertTrue(StoryGame.check(jona, "Jona 7").near)
+        val far = StoryGame.check(jona, "Jona 8")
+        assertFalse(far.near)
+        assertEquals(-6, far.chapterOffset)
+        assertNull(StoryGame.check(jona, "Daniel 30").chapterOffset)
+        assertNull(StoryGame.check(jona, "Jona 1").chapterOffset)
+        // Hinweis aus den weiten Versuchen.
+        val ruth = jona.copy(answer = BookRef("Ruth", listOf(12)))
+        fun range(vararg inputs: String) = StoryGame.chapterRange(inputs.map { StoryGame.check(ruth, it) })
+        assertEquals("früher als 20", range("Rut 20"))
+        assertEquals("später als 3", range("Rut 3"))
+        assertEquals("zwischen 4 und 20", range("Rut 3", "Rut 20", "Rut 4", "Rut 25"))
+        assertNull(range("Rut 9", "Jona 30"))
+    }
+
+    @Test
     fun `tips start with testament and end with the book`() {
         assertEquals(
             listOf("Die Geschichte steht im Alten Testament.", "Ninive", "Gesucht ist ein Kapitel im Buch Jona."),

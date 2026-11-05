@@ -10,6 +10,8 @@ Native Neufassung der Web-App (Ordner `www/`) mit Kotlin und Jetpack Compose.
   denkt („ein Turm, dann versteht keiner mehr den anderen“), passende Stichwörter werden grün, ab 3 Punkten gilt
   die Geschichte als erkannt und lässt sich direkt auflösen. Wer sich sicher ist, tippt Buch und Kapitel ein.
   Stimmt das Buch, wird es schon grün.
+  Liegt das Kapitel höchstens 5 daneben, wird gelb aufgelöst („Knapp daneben!“); weiter weg gibt es den
+  Hinweis „früher“ oder „später“.
   Welche Schreibweisen und Tippfehler zählen, steht in [docs/stichwort-regeln.md](docs/stichwort-regeln.md). Gestufte Tipps (erst AT/NT, dann Namen/Orte, zuletzt das Buch),
   je Geschichte eine Zeichnung vorher (falsche Fährte) und eine nachher, Auflösung mit Link zu bibleserver.com.
   Zwei Stufen: „Leicht“ (bekannte Geschichten) und „Schwer“ (unbekanntere Stellen, neutrale Titel, Namen erst im letzten Tipp)

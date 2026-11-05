@@ -42,6 +42,7 @@ import org.junit.Assert.assertTrue
 import com.herberthorst.bibelquiz.stories.BookRef
 import com.herberthorst.bibelquiz.stories.GuessPart
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
+import com.herberthorst.bibelquiz.stories.StoryGame
 import com.herberthorst.bibelquiz.stories.StoryLevel
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -435,7 +436,8 @@ class ScreenshotTest {
         check(storiesVm(scenario).state.value.lastGuess!!.bookPart == GuessPart.WRONG)
         compose.onNodeWithTag("guessResult").assertExists()
         shot("35_raetsel_falsch")
-        val wrongChapter = (1..200).first { it !in story.answer.chapters }
+        // Weit daneben (mehr als 5 Kapitel), sonst würde knapp daneben gelb aufgelöst.
+        val wrongChapter = (1..200).first { c -> story.answer.chapters.all { kotlin.math.abs(it - c) > StoryGame.CHAPTER_TOLERANCE } }
         guess("${story.answer.book} $wrongChapter")
         check(storiesVm(scenario).state.value.bookFound)
         // Buch erraten: Buch steht fest, nur noch das Kapitel (Zahlentastatur) eintippen.
@@ -533,6 +535,33 @@ class ScreenshotTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
         check(vm.state.value.solved)
         shot("57_raetsel_erkannt_aufgeloest")
+    }
+
+    @Test
+    fun chapterTolerance() {
+        val scenario = start(Area.STORIES, theme = ThemeMode.LIGHT, seed = 11)
+        val story = openTile(scenario, index = 2)
+        val vm = storiesVm(scenario)
+        val chapter = story.answer.chapters.first()
+        // Weit daneben: Hinweis „früher“ bzw. „später“.
+        guess("${story.answer.book} ${chapter + 12}")
+        check(!vm.state.value.finished && vm.state.value.lastGuess!!.chapterOffset!! < 0)
+        compose.onNodeWithTag("chapterHint").assertExists()
+        compose.onNodeWithTag("feedbackText").assert(hasText("früher", substring = true))
+        compose.onNodeWithTag("chapterHint").performScrollTo()
+        shot("61_raetsel_kapitel_frueher")
+
+        // Bis 5 Kapitel daneben: gelb aufgelöst.
+        val near = (chapter + 1..chapter + StoryGame.CHAPTER_TOLERANCE).first { it !in story.answer.chapters }
+        compose.onNodeWithTag("chapterInput").performTextInput("$near")
+        compose.onNodeWithTag("guessButton").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("solution"), 5_000)
+        check(vm.state.value.gaveUp && !vm.state.value.solved && vm.state.value.nearMiss != null)
+        compose.onNodeWithTag("solutionTitle").assert(hasText("Knapp daneben!"))
+        shot("62_raetsel_knapp_daneben")
+        compose.onNodeWithTag("overviewButton").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 5_000)
+        check(vm.state.value.status(story.id) == com.herberthorst.bibelquiz.stories.StoryStatus.GAVE_UP)
     }
 
     @Test

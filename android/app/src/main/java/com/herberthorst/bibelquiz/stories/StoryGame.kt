@@ -59,12 +59,22 @@ data class Guess(
     val chapter: Int?,
     val bookPart: GuessPart,
     val chapterPart: GuessPart,
+    /**
+     * Buch richtig, Kapitel falsch: Abstand zum nächsten richtigen Kapitel (positiv = die Geschichte
+     * steht später, negativ = früher), sonst null.
+     */
+    val chapterOffset: Int? = null,
 ) {
     val solved: Boolean get() = bookPart == GuessPart.CORRECT && chapterPart == GuessPart.CORRECT
+    /** Kapitel knapp daneben (höchstens [StoryGame.CHAPTER_TOLERANCE]): wird gelb aufgelöst. */
+    val near: Boolean get() = chapterOffset != null && kotlin.math.abs(chapterOffset) <= StoryGame.CHAPTER_TOLERANCE
     val label: String get() = listOfNotNull(book ?: input.trim(), chapter?.toString()).joinToString(" ")
 }
 
 object StoryGame {
+
+    /** So viele Kapitel daneben gilt noch als „fast richtig“. */
+    const val CHAPTER_TOLERANCE = 5
 
     /** Prüft eine Eingabe gegen alle richtigen Stellen der Geschichte. */
     fun check(story: Story, input: String): Guess {
@@ -78,7 +88,10 @@ object StoryGame {
             matching.any { chapter in it.chapters } -> GuessPart.CORRECT
             else -> GuessPart.WRONG
         }
-        return Guess(input, book, chapter, bookPart, chapterPart)
+        val offset = if (chapter != null && chapterPart == GuessPart.WRONG) {
+            matching.flatMap { it.chapters }.minByOrNull { kotlin.math.abs(it - chapter) }?.minus(chapter)
+        } else null
+        return Guess(input, book, chapter, bookPart, chapterPart, offset)
     }
 
     /** Stichwörter der Geschichte (eigene oder automatisch gebildete). */
@@ -95,6 +108,22 @@ object StoryGame {
         if (parsed.chapter == null) return BookNames.findExact(parsed.bookText) != null
         // Mit Kapitel auch "Mose 3", damit der Hinweis „Welches Buch genau?“ kommt.
         return BookNames.find(parsed.bookText) != null || BookNames.ambiguous(parsed.bookText).size > 1
+    }
+
+    /**
+     * Was die weit danebenliegenden Kapitel schon verraten, z. B. "später als 3", "früher als 20"
+     * oder "zwischen 3 und 20"; null ohne solche Versuche.
+     */
+    fun chapterRange(guesses: List<Guess>): String? {
+        val far = guesses.filter { it.chapterOffset != null && !it.near }
+        val after = far.filter { it.chapterOffset!! > 0 }.maxOfOrNull { it.chapter!! }
+        val before = far.filter { it.chapterOffset!! < 0 }.minOfOrNull { it.chapter!! }
+        return when {
+            after != null && before != null -> "zwischen $after und $before"
+            after != null -> "später als $after"
+            before != null -> "früher als $before"
+            else -> null
+        }
     }
 
     /**

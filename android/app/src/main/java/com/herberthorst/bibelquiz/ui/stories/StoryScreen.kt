@@ -273,7 +273,7 @@ private fun StoryContent(state: StoriesUiState, viewModel: StoriesViewModel, que
                 questionSize = questionSize,
             )
             if (state.finished) {
-                SolutionCard(story, solved = state.solved, byDescription = state.solved && state.lastGuess?.solved != true)
+                SolutionCard(story, solved = state.solved, byDescription = state.solved && state.lastGuess?.solved != true, nearMiss = state.nearMiss)
                 if (state.keywords.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Stichwörter", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -380,26 +380,45 @@ private fun StoryImage(file: File?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SolutionCard(story: Story, solved: Boolean, byDescription: Boolean = false) {
+private fun SolutionCard(story: Story, solved: Boolean, byDescription: Boolean = false, nearMiss: Guess? = null) {
     val colors = LocalQuizColors.current
     val context = LocalContext.current
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (solved) colors.correctContainer else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (solved) colors.onCorrectContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+        border = if (nearMiss != null) BorderStroke(2.dp, MaterialTheme.colorScheme.secondary) else null,
         modifier = Modifier.fillMaxWidth().testTag("solution"),
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (solved) Icons.Rounded.EmojiEvents else Icons.Rounded.Visibility, contentDescription = null)
+                Icon(
+                    when {
+                        solved -> Icons.Rounded.EmojiEvents
+                        nearMiss != null -> Icons.Rounded.Check
+                        else -> Icons.Rounded.Visibility
+                    },
+                    contentDescription = null,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     when {
                         solved && byDescription -> "Richtig erkannt!"
                         solved -> "Richtig erraten!"
+                        nearMiss != null -> "Knapp daneben!"
                         else -> "Auflösung"
                     },
                     style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag("solutionTitle"),
+                )
+            }
+            if (nearMiss != null) {
+                val off = kotlin.math.abs(nearMiss.chapterOffset ?: 0)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Kapitel ${nearMiss.chapter} liegt nur $off Kapitel daneben.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("nearMissText"),
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -516,9 +535,16 @@ private fun feedbackText(last: Guess, bookFound: Boolean, family: String? = null
         if (options.size > 1) "Welches Buch genau? ${options.joinToString(", ")}" else "Das Buch „${last.input.trim()}“ kenne ich nicht."
     }
     last.bookPart == GuessPart.CORRECT && last.chapterPart == GuessPart.MISSING -> "Das Buch stimmt! Welches Kapitel?"
-    last.bookPart == GuessPart.CORRECT -> "Das Buch stimmt – das Kapitel noch nicht."
+    last.bookPart == GuessPart.CORRECT -> "Das Buch stimmt – das Kapitel noch nicht. ${direction(last)}".trim()
     bookFound -> "Das Buch hattest du schon richtig."
     else -> "Leider falsch. Versuch es noch einmal."
+}
+
+/** Kapitel weit daneben: in welche Richtung es weitergeht. */
+private fun direction(last: Guess): String = when {
+    last.chapterOffset == null -> ""
+    last.chapterOffset > 0 -> "Die Geschichte steht später."
+    else -> "Die Geschichte steht früher."
 }
 
 @Composable
@@ -707,7 +733,7 @@ private fun ChapterFeedback(state: StoriesUiState) {
         for (x in listOf(14f, -12f, 9f, -6f, 3f, 0f)) shake.animateTo(x, tween(45))
     }
     val (text, right) = when {
-        last.bookPart == GuessPart.CORRECT && last.chapterPart == GuessPart.WRONG -> "Kapitel ${last.chapter} stimmt nicht." to false
+        last.bookPart == GuessPart.CORRECT && last.chapterPart == GuessPart.WRONG -> "Kapitel ${last.chapter} stimmt nicht. ${direction(last)}".trim() to false
         last.bookPart == GuessPart.CORRECT -> "Das Buch stimmt! Welches Kapitel?" to true
         else -> feedbackText(last, state.bookFound) to false
     }
@@ -787,6 +813,16 @@ private fun KeywordPanel(state: StoriesUiState, modifier: Modifier = Modifier) {
             )
         }
         KeywordChips(state.keywords, state.found, revealAll = false)
+        val range = state.chapterRange
+        if (range != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chapterHint")) {
+                Text("Kapitel", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                    Text(range, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+        }
         val hint = state.bookHint
         if (hint != null && !state.bookFound) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("bookHint")) {
