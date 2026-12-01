@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#E3F0F7"/>
+<path d="M260 0 L480 0 V300 H300 Z" fill="#A49A8E" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 40 l20 10 M330 120 l24 -6 M310 200 l18 14" stroke="#2B2A33" stroke-width="3"/>
+<line x1="300" y1="0" x2="220" y2="300" stroke="#D9534F" stroke-width="5"/>
+<g transform="translate(250 180)"><path d="M-20 -50 L20 -50 L26 0 L-26 0 Z" fill="#F0A030" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="0" cy="-66" r="14" fill="#F2C29B" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-16 -70 Q-16 -90 0 -90 Q16 -90 16 -70 Z" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-20 -40 L-6 -60 M20 -40 L28 -70" stroke="#2B2A33" stroke-width="8" stroke-linecap="round"/><path d="M-20 0 L-34 30 M20 0 L40 20" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="110" y="80" font-family="Arial, sans-serif" font-size="30" font-weight="bold" fill="#3E6FB0" text-anchor="middle">Abseilen</text>
+<text x="110" y="110" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#3E6FB0" text-anchor="middle">für Anfänger</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="120" y="30" width="240" height="250" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="80" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#D9534F" text-anchor="middle">VERMISST</text>
+<g transform="translate(240 170)"><circle cx="0" cy="0" r="44" fill="#F0A030" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-40 -20 l4 -40 l20 26 M40 -20 l-4 -40 l-20 26" fill="#F0A030" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-14" cy="-4" r="4" fill="#2B2A33"/><circle cx="14" cy="-4" r="4" fill="#2B2A33"/><path d="M-30 10 h-20 M30 10 h20 M-30 18 h-20 M30 18 h20" stroke="#2B2A33" stroke-width="2"/></g>
+<text x="240" y="250" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#6F7883" text-anchor="middle">Tel. 0815</text>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#D6EBF5"/>
+<rect x="0" y="240" width="480" height="60" fill="#E8D9B5"/>
+<rect x="170" y="70" width="140" height="170" fill="#8A5A30" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="290" cy="160" r="6" fill="#E8B830" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="150" y="240" width="180" height="22" rx="4" fill="#4E8A3E" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="257" font-family="Arial, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="middle">WILLKOMMEN</text>
+<path d="M60 60 l10 -24 l10 24 Z" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M90 60 l10 -24 l10 24 Z" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M360 60 l10 -24 l10 24 Z" fill="#3E6FB0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M390 60 l10 -24 l10 24 Z" fill="#F0A030" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M40 60 Q120 80 200 50 M280 50 Q360 80 440 60" fill="none" stroke="#2B2A33" stroke-width="2"/>
+</svg>

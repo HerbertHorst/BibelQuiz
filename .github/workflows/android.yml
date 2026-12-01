@@ -1,0 +1,118 @@
+# Baut die Android-App. Vor dem Bauen bekommen neue und geänderte Rätsel-Geschichten in der Excel
+# automatisch Stichwörter (android/tools/stories/keywords.py), die dann mit in die APK kommen und
+# auf main zurück ins Repository geschrieben werden. Steht in build.gradle.kts eine neue
+# versionName, entsteht dazu ein GitHub-Release „BibelQuiz <Version>“ mit der APK.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # Stichwörter zurückschreiben, Release anlegen
+  models: read # GitHub Models für die Stichwörter (kostenlos)
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: android
+    env:
+      XLSX: app/src/main/assets/stories/raetsel-geschichten.xlsx
+      # Nur auf main (und beim Starten von Hand) Stichwörter erzeugen und zurückschreiben.
+      UPDATE_KEYWORDS: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Stichwörter prüfen
+        run: python3 tools/stories/keywords.py "$XLSX" --check
+
+      - name: Stichwörter ergänzen
+        if: env.UPDATE_KEYWORDS == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: mit diesem Secret wird Claude statt GitHub Models benutzt.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then pip install --quiet anthropic; fi
+          python3 tools/stories/keywords.py "$XLSX" --update
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Release-Schlüssel
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BIBELQUIZ_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "BIBELQUIZ_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret BIBELQUIZ_KEYSTORE_BASE64 fehlt, die APK wird mit einem Debug-Schlüssel signiert und lässt sich nicht über frühere Versionen installieren."
+          fi
+
+      - name: APK bauen
+        env:
+          BIBELQUIZ_KEYSTORE_PASSWORD: ${{ secrets.BIBELQUIZ_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/BibelQuiz-$VERSION.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BibelQuiz-${{ env.VERSION }}
+          path: android/dist/*.apk
+
+      - name: Stichwörter ins Repository schreiben
+        if: env.UPDATE_KEYWORDS == 'true'
+        run: |
+          git add "$XLSX" tools/stories/keywords-state.json
+          if git diff --cached --quiet; then
+            echo "Keine neuen Stichwörter."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Stichwörter für neue und geänderte Rätsel-Geschichten ergänzt"
+            git push
+          fi
+
+      - name: Release anlegen
+        if: env.UPDATE_KEYWORDS == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG gibt es schon, die APK liegt unter den Artefakten dieses Laufs."
+          else
+            gh release create "$TAG" "dist/BibelQuiz-$VERSION.apk" --target "$(git rev-parse HEAD)" \
+              --title "BibelQuiz $VERSION" --generate-notes
+          fi

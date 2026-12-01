@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="230" width="480" height="70" fill="#C9A06A"/>
+<rect x="120" y="150" width="240" height="80" fill="#8A5A30" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(240 120) rotate(-30)"><rect x="-40" y="-14" width="80" height="28" rx="6" fill="#6B4523" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-6" y="14" width="12" height="60" fill="#6B4523" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="200" y="200" width="80" height="20" fill="#6B4523" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="60" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#2B2A33" text-anchor="middle">Ruhe im Saal!</text>
+<text x="400" y="120" font-family="Georgia, serif" font-size="60" font-weight="bold" fill="#6F7883" text-anchor="middle">§</text>
+</svg>

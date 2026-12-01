@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="230" width="480" height="70" fill="#D8C8A8"/>
+<rect x="120" y="120" width="240" height="110" fill="#C9A06A" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 120 l40 -30 h160 l40 30" fill="#D8B07A" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="190" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#2B2A33" text-anchor="middle">FUNDBÜRO</text>
+<path d="M160 100 q10 -30 30 -10" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="96" r="14" fill="#3E6FB0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(220 80) rotate(-20)"><rect x="-8" y="-30" width="16" height="40" rx="4" fill="#7BB661" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#E9E4F2"/>
+<rect x="0" y="200" width="480" height="100" fill="#B9A8D6"/>
+<path d="M90 190 Q80 140 140 130 H300 Q350 140 340 190 Q330 214 290 214 H130 Q96 214 90 190 Z" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 150 Q200 170 310 150" fill="none" stroke="#D8D0EA" stroke-width="4"/>
+<ellipse cx="380" cy="196" rx="46" ry="26" fill="#A7AFB9" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M360 186 l12 6 M392 182 l8 10" stroke="#2B2A33" stroke-width="2"/>
+<text x="240" y="70" font-family="Georgia, serif" font-size="40" font-weight="bold" fill="#7E5BA6" text-anchor="middle">VS</text>
+<text x="370" y="140" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#7E5BA6" text-anchor="middle">z</text><text x="384" y="126" font-family="Georgia, serif" font-size="22" font-weight="bold" fill="#7E5BA6" text-anchor="middle">z</text><text x="402" y="108" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#7E5BA6" text-anchor="middle">Z</text>
+</svg>

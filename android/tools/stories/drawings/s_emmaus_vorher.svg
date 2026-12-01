@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="230" width="480" height="70" fill="#D8C8A8"/>
+<g transform="translate(240 170)"><ellipse rx="100" ry="70" fill="#F4A0B0" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-30" y="-74" width="60" height="10" rx="4" fill="#2B2A33"/><path d="M90 -10 l30 -10 l-6 24 Z" fill="#F4A0B0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="-20" r="5" fill="#2B2A33"/><rect x="-60" y="60" width="16" height="20" fill="#F4A0B0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><rect x="44" y="60" width="16" height="20" fill="#F4A0B0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(240 60)"><circle r="20" fill="#E8B830" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><text x="0" y="7" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#2B2A33" text-anchor="middle">1</text></g>
+<path d="M240 84 v14" stroke="#2B2A33" stroke-width="3" stroke-dasharray="3 3"/>
+<text x="400" y="60" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#D9534F" text-anchor="middle">Klick!</text>
+</svg>

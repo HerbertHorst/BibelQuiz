@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF7E6"/>
+<rect x="0" y="230" width="480" height="70" fill="#D8C8A8"/>
+<rect x="120" y="200" width="240" height="14" rx="4" fill="#B07A45" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="140" y1="214" x2="140" y2="260" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="340" y1="214" x2="340" y2="260" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M180 190 q60 -40 120 0 Z" fill="#E8C080" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M182 190 h116" stroke="#7BB661" stroke-width="6"/>
+<path d="M182 196 h116" stroke="#D9534F" stroke-width="5"/>
+<path d="M180 200 q60 14 120 0" fill="#E8C080" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(380 120)"><circle r="40" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="0" y1="0" x2="0" y2="-28" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="0" y1="0" x2="20" y2="0" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="160" y="80" font-family="Arial, sans-serif" font-size="30" font-weight="bold" fill="#2B2A33" text-anchor="middle">Mittag!</text>
+</svg>

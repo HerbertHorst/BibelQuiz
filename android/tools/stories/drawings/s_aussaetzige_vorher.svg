@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#2F6B4A"/>
+<ellipse cx="240" cy="170" rx="210" ry="110" fill="#2E8A55" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(140 150)"><circle r="22" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle r="12" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="4 4"/></g>
+<g transform="translate(175 170)"><circle r="22" fill="#3E6FB0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle r="12" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="4 4"/></g>
+<g transform="translate(150 195)"><circle r="22" fill="#222" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle r="12" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="4 4"/></g>
+<rect x="250" y="120" width="60" height="86" rx="6" fill="#FFFFFF" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="280" y="172" font-family="Georgia, serif" font-size="30" font-weight="bold" fill="#D9534F" text-anchor="middle">A</text>
+<rect x="320" y="130" width="60" height="86" rx="6" fill="#FFFFFF" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="350" y="182" font-family="Georgia, serif" font-size="30" font-weight="bold" fill="#2B2A33" text-anchor="middle">♠</text>
+<text x="240" y="290" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#F7D154" text-anchor="middle">ALL IN</text>
+</svg>

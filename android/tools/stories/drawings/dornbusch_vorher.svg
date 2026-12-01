@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#2E2A3F"/>
+<circle cx="40" cy="40" r="2.2" fill="#F6E7A6"/><circle cx="120" cy="20" r="2.2" fill="#F6E7A6"/><circle cx="380" cy="30" r="2.2" fill="#F6E7A6"/><circle cx="450" cy="70" r="2.2" fill="#F6E7A6"/>
+<rect x="0" y="220" width="480" height="80" fill="#4C4256"/>
+<path d="M180 230 L300 230 L280 250 L200 250 Z" fill="#6F7883" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="200" y1="226" x2="204" y2="250" stroke="#2B2A33" stroke-width="3"/><line x1="216" y1="226" x2="220" y2="250" stroke="#2B2A33" stroke-width="3"/><line x1="232" y1="226" x2="236" y2="250" stroke="#2B2A33" stroke-width="3"/><line x1="248" y1="226" x2="252" y2="250" stroke="#2B2A33" stroke-width="3"/><line x1="264" y1="226" x2="268" y2="250" stroke="#2B2A33" stroke-width="3"/><line x1="280" y1="226" x2="284" y2="250" stroke="#2B2A33" stroke-width="3"/>
+<g transform="translate(240 222) scale(1.1)"><path d="M0 0 Q-26 -10 -18 -40 Q-14 -56 -4 -70 Q0 -50 10 -46 Q14 -66 6 -84 Q36 -64 30 -30 Q30 -4 0 0 Z" fill="#F0A030" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M2 -6 Q-12 -12 -8 -28 Q-2 -40 4 -46 Q8 -32 14 -30 Q20 -14 2 -6 Z" fill="#F7D154"/></g>
+<path d="M60 260 Q60 240 80 238 L130 236 Q140 246 132 260 Z" fill="#9A6A3A" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M78 238 Q96 226 110 238 M84 246 h40" fill="none" stroke="#2B2A33" stroke-width="2.5"/>
+<path d="M340 262 Q340 242 360 240 L410 238 Q420 248 412 262 Z" fill="#9A6A3A" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M358 240 Q376 228 390 240 M364 248 h40" fill="none" stroke="#2B2A33" stroke-width="2.5"/>
+<text x="240" y="70" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#F7D154" text-anchor="middle">Barfuß-Grillen</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FFF4DE"/>
+<rect x="0" y="230" width="480" height="70" fill="#E8D2A8"/>
+<g transform="translate(240 170)"><rect x="-120" y="-50" width="240" height="110" rx="20" fill="#3E6FB0" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-120" y="-70" width="240" height="40" rx="16" fill="#5B8CD0" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-20" y="-80" width="40" height="18" rx="6" fill="#F7D154" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="0" y="20" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Pausenbrot</text></g>
+<g transform="translate(130 80) rotate(-14)"><rect x="-40" y="-26" width="80" height="52" rx="16" fill="#E2B472" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-30" y="-16" width="60" height="32" rx="10" fill="#FBEED2"/></g>
+<g transform="translate(360 80) rotate(10)"><path d="M-40 10 Q-40 -30 0 -30 Q40 -30 40 10 Z" fill="#D9534F" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-10" cy="-10" r="4" fill="#FFFFFF"/></g>
+<text x="240" y="280" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#D9534F" text-anchor="middle">für 5000?</text>
+</svg>

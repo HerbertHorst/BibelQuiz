@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#E8F4E4"/>
+<path d="M60 250 Q240 200 420 250 V300 H60 Z" fill="#6F7883"/>
+<line x1="240" y1="300" x2="240" y2="230" stroke="#FFFFFF" stroke-width="6" stroke-dasharray="16 12"/>
+<g transform="translate(240 140)"><rect x="-110" y="-60" width="220" height="130" rx="18" fill="#2B2A33"/><rect x="-98" y="-48" width="196" height="106" rx="10" fill="#9ED6A8"/><path d="M-40 40 L0 -30 L40 40 L0 20 Z" fill="#3E6FB0" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-98 10 Q0 -10 98 30" stroke="#FFFFFF" stroke-width="10" fill="none"/></g>
+<path d="M290 20 h160 a12 12 0 0 1 12 12 v36 a12 12 0 0 1 -12 12 h-110 l-30 22 l6 -22 h-26 a12 12 0 0 1 -12 -12 v-36 a12 12 0 0 1 12 -12 Z" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="370" y="46" font-family="Georgia, serif" font-size="20" font-weight="bold" fill="#2B2A33" text-anchor="middle">Bitte</text>
+<text x="370" y="70" font-family="Georgia, serif" font-size="20" font-weight="bold" fill="#D9534F" text-anchor="middle">wenden!</text>
+</svg>

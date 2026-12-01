@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#22304F"/>
+<circle cx="40" cy="30" r="2.2" fill="#F6E7A6"/><circle cx="440" cy="40" r="2.2" fill="#F6E7A6"/><circle cx="400" cy="100" r="2.2" fill="#F6E7A6"/>
+<circle cx="80" cy="60" r="22" fill="#F6E7A6"/><circle cx="89.9" cy="54.5" r="18.7" fill="#22304F"/>
+<rect x="0" y="230" width="480" height="70" fill="#3A3550"/>
+<rect x="110" y="210" width="260" height="40" rx="6" fill="#8A5A30" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="100" y="170" width="16" height="80" rx="4" fill="#8A5A30" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M140 210 Q150 180 240.0 184 Q340 180 370 210 Z" fill="#6A8AC0" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(330 180)"><circle cx="0" cy="0" r="22" fill="#B07A45" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-16" cy="-18" r="9" fill="#B07A45" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="-18" r="9" fill="#B07A45" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-7" cy="-3" r="2.5" fill="#2B2A33"/><circle cx="7" cy="-3" r="2.5" fill="#2B2A33"/></g>
+<g transform="translate(220 150)"><path d="M-50 0 L0 -10 L50 0 L50 40 L0 30 L-50 40 Z" fill="#D9534F" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><line x1="0" y1="-10" x2="0" y2="30" stroke="#2B2A33" stroke-width="3"/></g>
+<text x="220" y="90" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#F7D154" text-anchor="middle">Es war einmal …</text>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#FDF0F3"/>
+<ellipse cx="240" cy="240" rx="170" ry="26" fill="#FFFFFF" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M110 230 V150 Q110 130 130 130 H226 V230 Z" fill="#F7B6C8" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M254 230 V130 H350 Q370 130 370 150 V230 Z" fill="#F7B6C8" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M110 170 H226 M254 170 H370" stroke="#FFFFFF" stroke-width="10"/>
+<path d="M110 150 H226 M254 150 H370" stroke="#8B5A3C" stroke-width="10"/>
+<circle cx="160" cy="118" r="12" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="310" cy="118" r="12" fill="#D9534F" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(240 60) rotate(90)"><path d="M-8 -60 H8 V40 Q0 54 -8 40 Z" fill="#A7AFB9" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><rect x="-12" y="-100" width="24" height="44" rx="6" fill="#6B4523" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="240" y="290" font-family="Georgia, serif" font-size="24" font-weight="bold" fill="#D9534F" text-anchor="middle">½ + ½</text>
+</svg>

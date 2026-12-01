@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+<rect width="480" height="300" fill="#22304F"/>
+<circle cx="60" cy="40" r="2.2" fill="#F6E7A6"/><circle cx="140" cy="70" r="2.2" fill="#F6E7A6"/><circle cx="400" cy="30" r="2.2" fill="#F6E7A6"/>
+<circle cx="400" cy="70" r="26" fill="#F6E7A6"/><circle cx="411.7" cy="63.5" r="22.099999999999998" fill="#22304F"/>
+<rect x="0" y="230" width="480" height="70" fill="#3E3A55"/>
+<rect x="140" y="214" width="200" height="16" fill="#B07A45" stroke="#2B2A33" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(240 214)"><path d="M-30 0 L-26 -90 H26 L30 0 Z" fill="#FFFFFF" opacity="0.9" stroke="#2B2A33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="-26" y="-60" width="52" height="56" fill="#FFF7E6"/></g>
+<path d="M224 110 q8 -12 0 -24 M248 110 q8 -12 0 -24" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+<text x="330" y="120" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">z</text><text x="344" y="106" font-family="Georgia, serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">z</text><text x="362" y="88" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Z</text>
+<text x="110" y="140" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#F7D154" text-anchor="middle">Gute Nacht!</text>
+</svg>
