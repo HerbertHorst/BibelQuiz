@@ -104,6 +104,11 @@ class AppStore(private val prefs: SharedPreferences) {
             ?: if (prefs.getBoolean(KEY_STORY_HARD, false)) StoryLevel.MITTEL else StoryLevel.LEICHT
         set(value) = prefs.edit { putString(KEY_STORY_LEVEL, value.name); remove(KEY_STORY_HARD) }
 
+    /** Rätsel-Geschichten zusätzlich nach Bedeutung erkennen (kleines Sprachmodell auf dem Handy, Test). */
+    var meaningRecognition: Boolean
+        get() = prefs.getBoolean(KEY_MEANING, true)
+        set(value) = prefs.edit { putBoolean(KEY_MEANING, value) }
+
     fun best(game: Area): Int = prefs.getInt("best_${game.name}", 0)
     fun setBest(game: Area, value: Int) = prefs.edit { putInt("best_${game.name}", value) }
 
@@ -151,6 +156,7 @@ class AppStore(private val prefs: SharedPreferences) {
         const val KEY_STORIES_GAVE_UP = "stories_gave_up"
         const val KEY_STORY_HARD = "story_hard"
         const val KEY_STORY_LEVEL = "story_level"
+        const val KEY_MEANING = "meaning_recognition"
         val difficultySerializer = MapSerializer(String.serializer(), Int.serializer())
         val stringListSerializer = ListSerializer(String.serializer())
     }

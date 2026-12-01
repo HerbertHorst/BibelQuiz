@@ -1,0 +1,3 @@
+Modell: intfloat/multilingual-e5-small (Wang et al., Microsoft), MIT-Lizenz.
+Quantisierte ONNX-Fassung (int8, Xenova), Wort-Tabelle auf ca. 25.000 deutsche Wortteile gekürzt
+(Wörter aus Elberfelder 1905, den Rätsel-Geschichten und den 60.000 häufigsten deutschen Wörtern).

@@ -87,3 +87,28 @@ Füllwörter (der, die, und, ein, …) treffen nie etwas.
 - die Zusammenfassung einer anderen Geschichte erkennt höchstens 1 % der Paare (derzeit 60 von 6480,
   meist verwandte Geschichten wie Josef und der Becher),
 - typische Beschreibungen mit und ohne Tippfehler werden erkannt.
+
+## Erkennung nach Bedeutung (Test ab 12.4)
+
+Zusätzlich zu den Stichwörtern kann ein kleines Sprachmodell auf dem Handy die Beschreibung bewerten
+(Einstellungen → Rätsel-Geschichten → „Auch nach Bedeutung erkennen (Test)“, standardmäßig an).
+Code: `stories/StoryMeaning.kt` (Regeln, Tokenizer), `stories/OnnxEmbedder.kt` (Modellaufruf).
+
+- Modell: multilingual-e5-small (MIT-Lizenz), int8, Wort-Tabelle auf ca. 25.000 deutsche Wortteile gekürzt,
+  33 MB in `assets/meaning/`. Läuft mit ONNX Runtime auf der CPU, ohne Internet. Nur 64-Bit-ARM-Handys.
+- Jede Geschichte wird als „Titel. Zusammenfassung Stichwörter: alle Stichwörter und Umschreibungen“
+  in einen Vektor umgerechnet (einmal beim Öffnen der Rätsel, im Hintergrund), die Beschreibung ebenso.
+  Verglichen wird mit allen Geschichten (gleiche Auflösung zählt einmal).
+- **Nach Bedeutung erkannt** (zählt wie 3 Punkte), wenn alles gilt:
+  - die gesuchte Geschichte ist die ähnlichste von allen,
+  - Ähnlichkeit mindestens 0,83 und mindestens 0,015 vor der zweitbesten,
+  - mindestens 3 Inhaltswörter (ohne der, die, und, ist, hat …),
+  - mindestens 1 Stichwortpunkt ist schon getroffen.
+- **Du bist nah dran**: die Geschichte ist unter den 3 ähnlichsten und die Ähnlichkeit ist mindestens 0,82
+  (mindestens 2 Inhaltswörter). Das ist nur ein Hinweis, es zählt nicht als erkannt.
+- Bibeltext wird nicht verwendet: Im Test (Elberfelder 1905) wurde die Erkennung damit schlechter.
+
+`StoryMeaningModelTest` prüft mit dem echten Modell: Tokenizer wie in Python, 162 Testbeschreibungen
+(`src/test/resources/beschreibungen.tsv`): alle 81 normalen und mindestens 62 der 81 umschriebenen werden
+(mit Stichwörtern oder Bedeutung) erkannt, keine wird als andere Geschichte erkannt, vage Sätze
+(„jemand wird geheilt und lobt gott“) werden nie erkannt.

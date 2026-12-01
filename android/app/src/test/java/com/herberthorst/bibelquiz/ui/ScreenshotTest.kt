@@ -75,8 +75,13 @@ class ScreenshotTest {
         captureScreenRoboImage(File(dir, "$name.png").path)
     }
 
-    private fun start(area: Area = Area.QUIZ, theme: ThemeMode = ThemeMode.DARK, seed: Int = 11): ActivityScenario<MainActivity> {
+    private fun start(area: Area = Area.QUIZ, theme: ThemeMode = ThemeMode.DARK, seed: Int = 11, meaning: Boolean = false): ActivityScenario<MainActivity> {
         app.container.random = Random(seed)
+        // Sprachmodell nur in den Tests, die es zeigen (es rechnet im Hintergrund und würde sonst mitzählen).
+        app.container.store.meaningRecognition = meaning
+        // Native Grafik einmal auf dem Haupt-Thread starten; sonst bricht Robolectric ab, wenn zuerst ein
+        // Hintergrund-Thread ein Bild lädt („Class not found: java/nio/FloatBuffer“).
+        android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).recycle()
         app.container.store.themeMode = theme
         app.container.store.lastArea = area
         return ActivityScenario.launch(MainActivity::class.java)
@@ -562,6 +567,72 @@ class ScreenshotTest {
         compose.onNodeWithTag("overviewButton").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 5_000)
         check(vm.state.value.status(story.id) == com.herberthorst.bibelquiz.stories.StoryStatus.GAVE_UP)
+    }
+
+    /** Wartet, bis das Sprachmodell (im Hintergrund) die letzte Beschreibung bewertet hat. */
+    private fun waitForMeaning(vm: StoriesViewModel) {
+        repeat(200) {
+            if (vm.state.value.lastDescription?.meaning != null) return
+            Thread.sleep(50)
+            idle(50)
+        }
+        error("Sprachmodell hat nicht geantwortet")
+    }
+
+    @Test
+    fun storyByMeaning() {
+        // ONNX Runtime läuft nicht unter Robolectric: hier antwortet ein Ersatz so, wie das echte Modell
+        // (StoryMeaningModelTest prüft dieselben Sätze mit dem echten Modell).
+        app.container.meaning = object : com.herberthorst.bibelquiz.stories.StoryMeaning({ error("kein Modell") }) {
+            override suspend fun prepare(stories: List<com.herberthorst.bibelquiz.stories.Story>) {}
+            override suspend fun judge(
+                stories: List<com.herberthorst.bibelquiz.stories.Story>, target: com.herberthorst.bibelquiz.stories.Story,
+                input: String, keywordPoints: Int,
+            ) = when (input) {
+                "die jünger sind im boot" -> com.herberthorst.bibelquiz.stories.Meaning.NEAR
+                "ein junge gibt sein essen her und tausende leute werden satt und es bleiben zwölf körbe übrig" -> com.herberthorst.bibelquiz.stories.Meaning.RECOGNIZED
+                else -> com.herberthorst.bibelquiz.stories.Meaning.NONE
+            }
+        }
+        val scenario = start(Area.STORIES, seed = 7, meaning = true)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
+        val vm = storiesVm(scenario)
+        val petrus = vm.state.value.playable.indexOfFirst { it.title == "Petrus geht auf dem Wasser" }
+        openTile(scenario, petrus)
+        // Zu ungenau für „erkannt“, aber das Modell sagt: nah dran.
+        guess("die jünger sind im boot")
+        waitForMeaning(vm)
+        check(vm.state.value.lastDescription!!.meaning == com.herberthorst.bibelquiz.stories.Meaning.NEAR) { vm.state.value.lastDescription.toString() }
+        check(!vm.state.value.recognized)
+        compose.onNodeWithTag("keywordPanel").performScrollTo()
+        shot("63_raetsel_nah_dran")
+
+        scenario.back()
+        val speisung = vm.state.value.playable.indexOfFirst { it.title == "Die Speisung der Fünftausend" }
+        openTile(scenario, speisung)
+        // Ohne Namen und fast ohne Stichwörter: das Modell erkennt die Geschichte trotzdem.
+        guess("ein junge gibt sein essen her und tausende leute werden satt und es bleiben zwölf körbe übrig")
+        waitForMeaning(vm)
+        check(!vm.state.value.keywordsRecognized && vm.state.value.recognized) { vm.state.value.lastDescription.toString() }
+        compose.onNodeWithTag("recognized").performScrollTo()
+        shot("64_raetsel_nach_bedeutung_erkannt")
+
+    }
+
+    @Test
+    fun meaningSetting() {
+        app.container.meaning = object : com.herberthorst.bibelquiz.stories.StoryMeaning({ error("kein Modell") }) {
+            override suspend fun prepare(stories: List<com.herberthorst.bibelquiz.stories.Story>) {}
+        }
+        val scenario = start(Area.STORIES, seed = 5, meaning = true)
+        compose.waitUntilAtLeastOneExists(hasTestTag("storyOverview"), 15_000)
+        scenario.back()
+        compose.onNodeWithText("Einstellungen & Kataloge").performClick()
+        compose.onNodeWithTag("openStoryEdits").performScrollTo()
+        shot("65_einstellungen_bedeutung")
+        compose.onNodeWithTag("meaningSwitch").performClick()
+        compose.waitForIdle()
+        check(!app.container.store.meaningRecognition)
     }
 
     @Test

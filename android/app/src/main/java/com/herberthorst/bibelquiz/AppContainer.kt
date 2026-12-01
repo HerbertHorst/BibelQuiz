@@ -35,6 +35,15 @@ class AppContainer(context: Context) {
         context.assets.open("stories/raetsel-geschichten.xlsx").use { it.readBytes() }
     }
 
+    /** Erkennung der Rätsel-Geschichten nach Bedeutung; das Modell wird erst beim ersten Gebrauch geladen. */
+    // Unter Robolectric (JVM-Tests) kann ONNX Runtime nicht laufen; Tests setzen dann einen Ersatz.
+    var meaning: com.herberthorst.bibelquiz.stories.StoryMeaning? = if (android.os.Build.FINGERPRINT == "robolectric") null else com.herberthorst.bibelquiz.stories.StoryMeaning {
+        com.herberthorst.bibelquiz.stories.OnnxEmbedder(
+            context.assets.open("meaning/model.onnx").use { it.readBytes() },
+            com.herberthorst.bibelquiz.stories.UnigramTokenizer(context.assets.open("meaning/tokenizer.json").use { it.readBytes().decodeToString() }),
+        )
+    }
+
     /** Zufallsquelle für Fragen und Lernspiele; in Tests fest vorgebbar. */
     var random: Random = Random.Default
 

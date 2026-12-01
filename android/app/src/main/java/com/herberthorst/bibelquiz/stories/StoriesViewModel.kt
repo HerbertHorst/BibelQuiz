@@ -29,10 +29,18 @@ data class StorySession(
     /** Schon getroffene Stichwörter (als Wort, damit eine geänderte Reihenfolge nichts verschiebt). */
     val foundKeywords: List<String> = emptyList(),
     val bookHint: String? = null,
+    /** Nach Bedeutung erkannt (kleines Sprachmodell). */
+    val meaningRecognized: Boolean = false,
 )
 
 /** Rückmeldung zu einer abgeschickten Beschreibung. */
-data class DescriptionResult(val input: String, val hits: List<String>, val bookHint: String? = null)
+data class DescriptionResult(
+    val input: String,
+    val hits: List<String>,
+    val bookHint: String? = null,
+    /** Urteil des Sprachmodells; null, solange es noch rechnet oder ausgeschaltet ist. */
+    val meaning: Meaning? = null,
+)
 
 /** Farbe einer Kachel in der Übersicht. */
 enum class StoryStatus { OPEN, SOLVED, GAVE_UP }
@@ -65,12 +73,19 @@ data class StoriesUiState(
     val bookHint: String? = null,
     /** Zählt jedes Abschicken mit (die Ansicht scrollt dann zu den Stichwörtern). */
     val submits: Int = 0,
+    /** Nach Bedeutung erkannt (zählt wie genug Stichwörter). */
+    val meaningRecognized: Boolean = false,
+    /** Sprachmodell vorhanden (null in Tests ohne Modell). */
+    val meaningAvailable: Boolean = false,
+    /** Einstellung „Auch nach Bedeutung erkennen“. */
+    val meaningEnabled: Boolean = true,
 ) {
     val keywords: List<Keyword> by lazy { current?.let(StoryGame::keywords).orEmpty() }
     val points: Int get() = StoryMatcher.points(keywords, found)
     val neededPoints: Int get() = StoryMatcher.needed(keywords)
     /** Genug Stichwörter getroffen: Auflösen zählt als gelöst. */
-    val recognized: Boolean get() = StoryMatcher.recognized(keywords, found)
+    val recognized: Boolean get() = keywordsRecognized || meaningRecognized
+    val keywordsRecognized: Boolean get() = StoryMatcher.recognized(keywords, found)
     val tips: List<String> get() = current?.let { StoryGame.tips(it, bookFound) }.orEmpty()
     val visibleTips: List<String> get() = tips.take(tipsShown)
     val canTip: Boolean get() = !finished && tipsShown < tips.size
@@ -105,10 +120,15 @@ class StoriesViewModel(
     private val store: AppStore,
     private val repository: StoryRepository,
     private val random: Random = Random.Default,
+    /** Erkennung nach Bedeutung; null = gibt es nicht (z. B. in Tests). */
+    private val meaning: StoryMeaning? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        StoriesUiState(level = store.storyLevel, solvedIds = store.solvedStories, gaveUpIds = store.gaveUpStories),
+        StoriesUiState(
+            level = store.storyLevel, solvedIds = store.solvedStories, gaveUpIds = store.gaveUpStories,
+            meaningAvailable = meaning != null, meaningEnabled = store.meaningRecognition,
+        ),
     )
     val state: StateFlow<StoriesUiState> = _state.asStateFlow()
 
@@ -125,7 +145,25 @@ class StoriesViewModel(
             val stories = withContext(Dispatchers.IO) { repository.load() }
             _history.value = withContext(Dispatchers.IO) { repository.history() }
             restore(stories)
+            prepareMeaning()
         }
+    }
+
+    private val meaningOn: Boolean get() = meaning != null && store.meaningRecognition
+
+    /** Vektoren der Geschichten im Hintergrund vorberechnen. */
+    private fun prepareMeaning() {
+        val m = meaning ?: return
+        if (!store.meaningRecognition) return
+        val stories = _state.value.stories
+        viewModelScope.launch(Dispatchers.Default) { m.prepare(stories) }
+    }
+
+    /** Einstellung geändert. */
+    fun setMeaningRecognition(on: Boolean) {
+        store.meaningRecognition = on
+        _state.update { it.copy(meaningEnabled = on) }
+        if (on) prepareMeaning()
     }
 
     fun imageFile(name: String?) = repository.imageFile(name)
@@ -151,6 +189,7 @@ class StoriesViewModel(
                 solved = session.solved,
                 gaveUp = session.gaveUp,
                 bookHint = session.bookHint,
+                meaningRecognized = session.meaningRecognized,
             )
         }
         val keywords = _state.value.keywords
@@ -172,7 +211,7 @@ class StoriesViewModel(
             s.copy(
                 current = s.stories.firstOrNull { it.id == id },
                 tipsShown = 0, bookFound = false, guesses = emptyList(), solved = false, gaveUp = false,
-                found = emptySet(), lastDescription = null, bookHint = null,
+                found = emptySet(), lastDescription = null, bookHint = null, meaningRecognized = false,
             )
         }
         save()
@@ -190,6 +229,7 @@ class StoriesViewModel(
             gaveUp = s.gaveUp,
             foundKeywords = s.found.mapNotNull { s.keywords.getOrNull(it)?.word },
             bookHint = s.bookHint,
+            meaningRecognized = s.meaningRecognized,
         )
     }
 
@@ -227,7 +267,30 @@ class StoriesViewModel(
             )
         }
         save()
+        judgeMeaning(input)
         return null
+    }
+
+    /** Beschreibung zusätzlich vom Sprachmodell bewerten lassen (im Hintergrund, dauert ca. 0,1 s). */
+    private fun judgeMeaning(input: String) {
+        val m = meaning ?: return
+        if (!meaningOn) return
+        val s = _state.value
+        val story = s.current ?: return
+        val stories = s.stories
+        val points = s.points
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) { runCatching { m.judge(stories, story, input, points) }.getOrDefault(Meaning.NONE) }
+            _state.update {
+                if (it.current?.id != story.id || it.finished) return@update it
+                val last = it.lastDescription?.takeIf { d -> d.input == input.trim() }
+                it.copy(
+                    lastDescription = last?.copy(meaning = result) ?: it.lastDescription,
+                    meaningRecognized = it.meaningRecognized || result == Meaning.RECOGNIZED,
+                )
+            }
+            if (result == Meaning.RECOGNIZED) save()
+        }
     }
 
     /** Getroffene Stichwörter werden grün und bleiben es. */

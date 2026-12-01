@@ -27,6 +27,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,6 +84,24 @@ fun StoryCatalogSection(viewModel: StoriesViewModel, snackbar: SnackbarHostState
     }
 
     Column {
+        if (state.meaningAvailable) {
+            ListItem(
+                headlineContent = { Text("Auch nach Bedeutung erkennen (Test)") },
+                supportingContent = {
+                    Text("Ein kleines Sprachmodell auf dem Handy erkennt Beschreibungen auch ohne passende Stichwörter. Ohne Internet.")
+                },
+                trailingContent = {
+                    Switch(
+                        checked = state.meaningEnabled,
+                        onCheckedChange = viewModel::setMeaningRecognition,
+                        modifier = Modifier.testTag("meaningSwitch"),
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                modifier = Modifier.clickable { viewModel.setMeaningRecognition(!state.meaningEnabled) },
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        }
         ListItem(
             headlineContent = { Text("Geschichten bearbeiten") },
             supportingContent = {

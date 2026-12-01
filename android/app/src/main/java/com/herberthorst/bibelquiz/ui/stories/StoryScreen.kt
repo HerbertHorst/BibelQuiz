@@ -112,6 +112,7 @@ import com.herberthorst.bibelquiz.data.QuestionSize
 import com.herberthorst.bibelquiz.stories.BookNames
 import com.herberthorst.bibelquiz.stories.Guess
 import com.herberthorst.bibelquiz.stories.GuessPart
+import com.herberthorst.bibelquiz.stories.Meaning
 import com.herberthorst.bibelquiz.stories.StoriesUiState
 import com.herberthorst.bibelquiz.stories.StoriesViewModel
 import com.herberthorst.bibelquiz.stories.Story
@@ -847,7 +848,10 @@ private fun KeywordPanel(state: StoriesUiState, modifier: Modifier = Modifier) {
                     Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = colors.correct, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("Geschichte erkannt!", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (state.keywordsRecognized) "Geschichte erkannt!" else "Geschichte nach Bedeutung erkannt!",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         Text(
                             "Tippe auf „Auflösen“, wenn du dir sicher bist. Die Bibelstelle kannst du auch noch eingeben.",
                             style = MaterialTheme.typography.bodySmall,
@@ -865,12 +869,19 @@ private fun DescriptionFeedback(state: StoriesUiState) {
     val last = state.lastDescription ?: return
     val colors = LocalQuizColors.current
     val book = last.bookHint
-    val hit = last.hits.isNotEmpty() || book != null
-    val text = when {
+    val meaning = last.meaning
+    val hit = last.hits.isNotEmpty() || book != null || meaning == Meaning.NEAR || meaning == Meaning.RECOGNIZED
+    val base = when {
         last.hits.isNotEmpty() && book != null -> "Getroffen: ${last.hits.joinToString(", ")} · Buch: $book stimmt!"
         last.hits.isNotEmpty() -> "Getroffen: ${last.hits.joinToString(", ")}"
         book != null -> "$book stimmt! Welches $book-Buch genau?"
-        else -> "Kein Stichwort getroffen. Beschreib es mit anderen Worten."
+        else -> null
+    }
+    // Sprachmodell: "nah dran" oder "erkannt" ergänzt die Stichwort-Rückmeldung.
+    val text = when (meaning) {
+        Meaning.RECOGNIZED -> listOfNotNull(base, "Nach Bedeutung erkannt!").joinToString(" · ")
+        Meaning.NEAR -> listOfNotNull(base, "Du bist nah dran!").joinToString(" · ")
+        else -> base ?: "Kein Stichwort getroffen. Beschreib es mit anderen Worten."
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("descriptionResult")) {
         Icon(

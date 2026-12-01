@@ -5,3 +5,6 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# ONNX Runtime ruft Java-Klassen aus nativem Code auf.
+-keep class ai.onnxruntime.** { *; }

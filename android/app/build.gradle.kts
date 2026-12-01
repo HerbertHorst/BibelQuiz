@@ -13,8 +13,11 @@ android {
         applicationId = "com.herberthorst.bibelquiz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 123
-        versionName = "12.3"
+        versionCode = 124
+        versionName = "12.4"
+        // Bedeutungs-Erkennung (ONNX Runtime): nur 64-Bit-ARM (Pixel 6a, Fairphone 3 und alle neueren Handys),
+        // sonst wird die APK durch die nativen Bibliotheken unnötig groß.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     // Fester Release-Schlüssel aus der Umgebung (GitHub-Pipeline oder lokal), damit jede neue APK
@@ -44,6 +47,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Native Bibliotheken komprimiert in die APK (kleinerer Download, ONNX Runtime ist sonst 36 MB).
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildFeatures {
         compose = true
@@ -82,10 +88,13 @@ dependencies {
     implementation("androidx.browser:browser:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     testImplementation("junit:junit:4.13.2")
+    // In JVM-Tests die Desktop-Fassung von ONNX Runtime statt der Android-Fassung.
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
@@ -95,4 +104,8 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.52.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.52.0")
+}
+
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
 }

@@ -95,7 +95,7 @@ fun AppRoot(container: AppContainer, themeMode: ThemeMode, onThemeChange: (Theme
     val quizViewModel = viewModel { QuizViewModel(container, container.random) }
     val insertSortViewModel = viewModel { InsertSortViewModel(container.store, container.random) }
     val testamentViewModel = viewModel { TestamentViewModel(container.store, container.random) }
-    val storiesViewModel = viewModel { StoriesViewModel(container.store, container.stories, container.random) }
+    val storiesViewModel = viewModel { StoriesViewModel(container.store, container.stories, container.random, container.meaning) }
     val settingsViewModel = viewModel { SettingsViewModel(container) }
     val editsViewModel = viewModel { EditsViewModel(container) }
     val quizState by quizViewModel.state.collectAsStateWithLifecycle()
